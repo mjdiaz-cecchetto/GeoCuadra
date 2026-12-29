@@ -1,0 +1,9 @@
+@for (item of activeToasts(); track item.id) {
+  <div
+    role="status"
+    aria-live="polite"
+    class="toast-active toast-pill fixed left-1/2 -translate-x-1/2 z-[1400] bg-[#141326] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-2xl max-w-[92vw] text-center truncate"
+  >
+    {{ item.text }}
+  </div>
+}

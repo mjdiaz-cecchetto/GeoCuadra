@@ -1,0 +1,47 @@
+<div>
+  <div class="flex items-center justify-between mb-2">
+    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+      Parcelas registradas
+    </span>
+    <span class="text-[11px] font-bold text-[#141326]">{{ items().length }}</span>
+  </div>
+
+  @if (items().length === 0) {
+    <div class="text-xs text-gray-400 bg-[#F8F7FC] rounded-xl p-3 text-center">
+      Aún no dibujaste parcelas.
+    </div>
+  } @else {
+    <div class="space-y-2">
+      @for (item of items(); track item.parcel.id) {
+        <button
+          type="button"
+          (click)="selectParcel.emit(item.parcel.id)"
+          class="parcel-item w-full text-left p-3 rounded-xl border transition"
+          [class.parcel-item--active]="item.parcel.id === selectedParcelId()"
+          [class.parcel-item--idle]="item.parcel.id !== selectedParcelId()"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#141326] flex items-center gap-2 truncate">
+              <span
+                class="w-2.5 h-2.5 rounded-full shrink-0"
+                [style.background-color]="item.parcel.color"
+              ></span>
+              <span class="truncate">{{ item.parcel.name }}</span>
+            </span>
+            <span class="text-[10px] font-semibold text-[#5E5CE6] shrink-0">
+              {{ item.parcel.use }}
+            </span>
+          </div>
+
+          <div class="text-[11px] text-gray-500 mt-1 truncate">
+            {{ item.metrics.areaM2 | formatArea }} · {{ item.metrics.perimeterM.toFixed(0) }} m@if (item.parcel.owner) { · {{ item.parcel.owner }} }
+          </div>
+
+          <div class="text-[10px] text-gray-400 mt-0.5 tabular-nums truncate">
+            Lat {{ item.centroid[0] | formatCoord: 5 : false }} · Lng {{ item.centroid[1] | formatCoord: 5 : false }}
+          </div>
+        </button>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,67 @@
+<app-section-card title="Cuadrante y Animación" surface="light">
+  <label
+    card-header-action
+    class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141326] cursor-pointer"
+  >
+    <input
+      type="checkbox"
+      [checked]="showGrid()"
+      (change)="onToggleGrid($event)"
+      class="accent-[#5E5CE6] rounded"
+    />
+    Mostrar cuadrante
+  </label>
+
+  <div class="grid grid-cols-2 gap-2.5">
+    <div>
+      <label for="gridCols" class="block text-[11px] font-semibold text-gray-500 mb-1">
+        Columnas (X)
+      </label>
+      <input
+        id="gridCols"
+        type="number"
+        [min]="minGrid"
+        [max]="maxGrid"
+        [value]="gridCols()"
+        (change)="onGridColsChange($event)"
+        class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-[#141326]"
+      />
+    </div>
+
+    <div>
+      <label for="gridRows" class="block text-[11px] font-semibold text-gray-500 mb-1">
+        Filas (Y)
+      </label>
+      <input
+        id="gridRows"
+        type="number"
+        [min]="minGrid"
+        [max]="maxGrid"
+        [value]="gridRows()"
+        (change)="onGridRowsChange($event)"
+        class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-[#141326]"
+      />
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button
+      type="button"
+      (click)="replayAnimation.emit()"
+      class="flex-1 py-2 rounded-xl bg-[#141326] text-white text-xs font-semibold hover:bg-[#252340] transition"
+    >
+      Repetir animación
+    </button>
+
+    <select
+      aria-label="Velocidad de animación"
+      [value]="animSpeed()"
+      (change)="onSpeedChange($event)"
+      class="px-2.5 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold text-[#141326]"
+    >
+      @for (speed of speedOptions; track speed) {
+        <option [value]="speed">{{ speed }}x</option>
+      }
+    </select>
+  </div>
+</app-section-card>

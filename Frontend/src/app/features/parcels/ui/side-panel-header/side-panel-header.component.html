@@ -1,0 +1,70 @@
+<header class="panel-header px-5 pt-3 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 shrink-0">
+  <button
+    type="button"
+    (click)="toggleSheetRequested.emit()"
+    class="header-title-btn text-left min-w-0 flex-1"
+  >
+    <div class="flex items-center gap-2">
+      <h1 class="text-sm font-extrabold text-[#141326] tracking-tight truncate">
+        {{ title() }}
+      </h1>
+      <span class="mobile-count-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6] shrink-0">
+        {{ parcelCount() }}
+      </span>
+    </div>
+    <p class="text-[11px] text-gray-400 truncate">
+      {{ subtitle() }}
+    </p>
+  </button>
+
+  <div class="flex items-center gap-1.5 shrink-0">
+    <button
+      type="button"
+      title="Centrar vista"
+      aria-label="Centrar vista"
+      (click)="centerRequested.emit()"
+      class="header-action-btn w-9 h-9 md:w-8 md:h-8 rounded-full bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] flex items-center justify-center transition"
+    >
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+      >
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      title="Exportar JSON"
+      (click)="exportRequested.emit()"
+      class="header-action-btn px-3 h-9 md:px-2.5 md:h-8 rounded-full bg-[#141326] text-white text-[11px] font-semibold hover:bg-[#252340] transition"
+    >
+      JSON
+    </button>
+
+    <button
+      type="button"
+      (click)="toggleSheetRequested.emit()"
+      [attr.aria-label]="sheetSnap() === 'collapsed' ? 'Abrir panel' : 'Minimizar panel'"
+      class="mobile-sheet-toggle header-action-btn w-9 h-9 rounded-full bg-[#F8F7FC] text-[#141326] flex items-center justify-center transition"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        class="transition-transform"
+        [class.rotate-180]="sheetSnap() === 'collapsed'"
+      >
+        <path d="m6 9 6 6 6-6"></path>
+      </svg>
+    </button>
+  </div>
+</header>

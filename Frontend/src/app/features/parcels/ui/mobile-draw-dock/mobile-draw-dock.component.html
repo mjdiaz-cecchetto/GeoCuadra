@@ -1,0 +1,65 @@
+@if (isDrawing()) {
+  <div class="mobile-draw-dock bg-white/95 backdrop-blur-md border border-white/80 rounded-2xl panel-shadow p-2 flex items-center gap-1.5">
+    <button
+      type="button"
+      (click)="toggleReticle.emit()"
+      [attr.aria-pressed]="reticleActive()"
+      class="dock-btn px-2.5 h-10 rounded-xl text-[11px] font-bold transition flex items-center gap-1 shrink-0"
+      [class.dock-btn--reticle-on]="reticleActive()"
+      [class.dock-btn--reticle-off]="!reticleActive()"
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <circle cx="12" cy="12" r="7"></circle>
+        <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+      </svg>
+      <span>Mira</span>
+    </button>
+
+    @if (reticleActive()) {
+      <button
+        type="button"
+        (click)="markCenter.emit()"
+        class="dock-btn flex-1 h-10 px-3 rounded-xl text-xs font-extrabold text-white transition"
+        [class.dock-btn--snap]="snappingToStart()"
+        [class.dock-btn--primary]="!snappingToStart()"
+      >
+        {{ snappingToStart() ? 'Cerrar en P1' : 'Fijar P' + (vertexCount() + 1) }}
+      </button>
+    } @else {
+      <button
+        type="button"
+        [disabled]="!canClose()"
+        (click)="closeParcel.emit()"
+        class="dock-btn flex-1 h-10 px-3 rounded-xl text-xs font-extrabold text-white disabled:opacity-40 transition"
+        [class.dock-btn--snap]="canClose()"
+        [class.dock-btn--indigo]="!canClose()"
+      >
+        {{ canClose() ? 'Cerrar (' + vertexCount() + ' ptos)' : 'Tocá mapa · P' + (vertexCount() + 1) }}
+      </button>
+    }
+
+    <button
+      type="button"
+      [disabled]="vertexCount() === 0"
+      (click)="undoVertex.emit()"
+      aria-label="Deshacer último vértice"
+      class="dock-btn w-10 h-10 rounded-xl bg-[#F5F4FB] text-[#5E5CE6] disabled:opacity-35 flex items-center justify-center shrink-0 transition"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <path d="M3 7v6h6"></path>
+        <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      (click)="cancelDraft.emit()"
+      aria-label="Cancelar dibujo"
+      class="dock-btn w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 transition"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M18 6 6 18M6 6l12 12"></path>
+      </svg>
+    </button>
+  </div>
+}

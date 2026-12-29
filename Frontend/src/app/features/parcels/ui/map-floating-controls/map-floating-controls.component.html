@@ -1,0 +1,61 @@
+<div
+  class="floating-controls flex flex-col gap-2"
+  [class.floating-controls--sheet-collapsed]="sheetSnap() === 'collapsed'"
+  [class.floating-controls--sheet-half]="sheetSnap() === 'half'"
+  [class.floating-controls--sheet-expanded]="sheetSnap() === 'expanded'"
+  [class.floating-controls--drawing]="isDrawing()"
+>
+  <div class="bg-white/95 backdrop-blur-md rounded-2xl panel-shadow border border-white/80 flex flex-col overflow-hidden">
+    <button
+      type="button"
+      title="Acercar"
+      aria-label="Acercar mapa"
+      (click)="zoomIn.emit()"
+      class="ctrl-btn w-11 h-11 flex items-center justify-center text-[#141326] hover:bg-[#F5F4FB] active:bg-[#ECEAFE] transition border-b border-gray-100"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M12 5v14M5 12h14"></path>
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      title="Alejar"
+      aria-label="Alejar mapa"
+      (click)="zoomOut.emit()"
+      class="ctrl-btn w-11 h-11 flex items-center justify-center text-[#141326] hover:bg-[#F5F4FB] active:bg-[#ECEAFE] transition"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M5 12h14"></path>
+      </svg>
+    </button>
+  </div>
+
+  <button
+    type="button"
+    title="Centrar vista"
+    aria-label="Centrar mapa"
+    (click)="centerMap.emit()"
+    class="ctrl-btn w-11 h-11 rounded-2xl bg-white/95 backdrop-blur-md panel-shadow border border-white/80 flex items-center justify-center text-[#5E5CE6] hover:bg-[#F5F4FB] active:bg-[#ECEAFE] transition"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+    </svg>
+  </button>
+
+  <!-- Acceso rápido móvil para iniciar/detener dibujo con una mano -->
+  <button
+    type="button"
+    [title]="isDrawing() ? 'Salir de dibujo' : 'Dibujar parcela'"
+    [attr.aria-label]="isDrawing() ? 'Salir de modo dibujo' : 'Dibujar parcela'"
+    (click)="toggleDraw.emit()"
+    class="mobile-draw-fab ctrl-btn w-11 h-11 rounded-2xl panel-shadow flex items-center justify-center text-white transition"
+    [class.mobile-draw-fab--active]="isDrawing()"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M12 20h9"></path>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+    </svg>
+  </button>
+</div>

@@ -1,0 +1,30 @@
+@keyframes toastInOut {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+.toast-pill {
+  top: calc(16px + env(safe-area-inset-top, 0px));
+
+  @media (max-width: 899px) {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+}
+
+.toast-active {
+  animation: toastInOut 2.6s ease forwards;
+}

@@ -1,0 +1,45 @@
+:host {
+  display: block;
+}
+
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.draw-dot--active {
+  animation: pulseDot 1.1s ease-in-out infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-telemetry {
+  &--normal {
+    background-color: #f8f7fc;
+    border-color: #e9e7f6;
+  }
+
+  &--snap {
+    background-color: #ecfdf5;
+    border-color: #a7f3d0;
+  }
+}
+
+.vertex-badge {
+  &--start {
+    background-color: #5e5ce6;
+  }
+
+  &--point {
+    background-color: #ff3b5c;
+  }
+}

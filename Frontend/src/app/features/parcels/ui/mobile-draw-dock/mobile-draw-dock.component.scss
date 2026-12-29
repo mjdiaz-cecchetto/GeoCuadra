@@ -1,0 +1,42 @@
+:host {
+  display: block;
+
+  @media (min-width: 900px) {
+    display: none;
+  }
+}
+
+.mobile-draw-dock {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  z-index: 980;
+}
+
+.dock-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  &--reticle-off {
+    background-color: #f5f4fb;
+    color: #5e5ce6;
+  }
+
+  &--reticle-on {
+    background-color: #141326;
+    color: #ffffff;
+  }
+
+  &--primary {
+    background-color: #ff3b5c;
+  }
+
+  &--indigo {
+    background-color: #5e5ce6;
+  }
+
+  &--snap {
+    background-color: #10b981;
+  }
+}

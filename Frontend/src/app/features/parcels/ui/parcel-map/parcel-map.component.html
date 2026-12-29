@@ -1,0 +1,14 @@
+<div
+  #mapContainer
+  class="parcel-map"
+  [class.drawing-mode]="isDrawing()"
+></div>
+
+@if (isDrawing() && showCenterReticle()) {
+  <div class="center-reticle" aria-hidden="true">
+    <span class="center-reticle__ring"></span>
+    <span class="center-reticle__cross-h"></span>
+    <span class="center-reticle__cross-v"></span>
+    <span class="center-reticle__dot"></span>
+  </div>
+}

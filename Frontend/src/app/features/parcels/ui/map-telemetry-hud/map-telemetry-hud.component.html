@@ -1,0 +1,142 @@
+<div
+  class="telemetry-hud bg-white/95 backdrop-blur-md border border-white/80 rounded-2xl panel-shadow text-[#141326]"
+  [class.telemetry-hud--mobile-expanded]="mobileExpanded()"
+>
+  <!-- Barra superior compacta (en móvil permite expandir/colapsar detalles) -->
+  <button
+    type="button"
+    (click)="toggleMobileExpanded()"
+    class="hud-header w-full flex items-center justify-between gap-2 text-left"
+  >
+    <div class="flex items-center gap-2 min-w-0">
+      <span
+        class="w-2 h-2 rounded-full shrink-0"
+        [class.hud-dot--snap]="telemetry().snappingToStart"
+        [class.hud-dot--drawing]="isDrawing() && !telemetry().snappingToStart"
+        [class.hud-dot--idle]="!isDrawing()"
+      ></span>
+
+      <!-- Título desktop -->
+      <span class="hud-desktop-title text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
+        @if (telemetry().snappingToStart) {
+          Cierre magnético P1
+        } @else if (isDrawing()) {
+          Telemetría en vivo · P{{ vertexCount() }}
+        } @else {
+          Cursor GPS
+        }
+      </span>
+
+      <!-- Resumen compacto de coordenadas en una línea para mobile -->
+      <span class="hud-mobile-coords text-[11px] font-extrabold text-[#141326] tabular-nums truncate">
+        {{ telemetry().cursorLat | formatCoord: 5 : false }},
+        {{ telemetry().cursorLng | formatCoord: 5 : false }}
+      </span>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6]">
+        Z{{ mapZoom() }}
+      </span>
+      <span class="hud-mobile-chevron text-gray-400 transition-transform" [class.rotate-180]="mobileExpanded()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="m6 9 6 6 6-6"></path>
+        </svg>
+      </span>
+    </div>
+  </button>
+
+  <!-- Cinta compacta móvil mientras dibuja (no ocupa espacio vertical excesivo) -->
+  @if (isDrawing() && !mobileExpanded()) {
+    <div
+      class="hud-mobile-draw-strip mt-1.5 px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center justify-between gap-2 tabular-nums"
+      [class.hud-hint--snap]="telemetry().snappingToStart"
+      [class.hud-hint--normal]="!telemetry().snappingToStart"
+    >
+      <span class="truncate">
+        @if (telemetry().snappingToStart) {
+          Snap P1 · Tocá para cerrar
+        } @else if (vertexCount() === 0) {
+          Tocá el mapa para marcar P1
+        } @else if (vertexCount() < 3) {
+          P{{ vertexCount() }} · {{ telemetry().activeSegmentMeters | formatDistance }}
+        } @else {
+          P{{ vertexCount() }} · Tocá P1 para cerrar
+        }
+      </span>
+
+      @if (vertexCount() >= 2 && telemetry().projectedAreaM2) {
+        <span class="shrink-0 text-[#5E5CE6]">
+          {{ telemetry().projectedAreaM2 | formatArea }}
+        </span>
+      }
+    </div>
+  }
+
+  <!-- Detalle completo (siempre visible en desktop; desplegable en mobile) -->
+  <div class="hud-details">
+    <div class="grid grid-cols-2 gap-2 mt-2">
+      <div class="bg-[#F8F7FC] rounded-xl px-2.5 py-1.5 border border-gray-100">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-gray-400">Latitud</div>
+        <div class="text-xs font-extrabold text-[#141326] tabular-nums">
+          {{ telemetry().cursorLat | formatCoord }}
+        </div>
+      </div>
+
+      <div class="bg-[#F8F7FC] rounded-xl px-2.5 py-1.5 border border-gray-100">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-gray-400">Longitud</div>
+        <div class="text-xs font-extrabold text-[#141326] tabular-nums">
+          {{ telemetry().cursorLng | formatCoord }}
+        </div>
+      </div>
+    </div>
+
+    @if (isDrawing()) {
+      <div
+        class="mt-2 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors"
+        [class.hud-hint--snap]="telemetry().snappingToStart"
+        [class.hud-hint--normal]="!telemetry().snappingToStart"
+      >
+        {{ statusHint() }}
+      </div>
+
+      @if (vertexCount() >= 1) {
+        <div class="grid grid-cols-3 gap-1.5 mt-2">
+          <div class="bg-white rounded-xl px-2 py-1.5 border border-gray-100 text-center">
+            <div class="text-[9px] font-bold text-gray-400 uppercase">Tramo</div>
+            <div class="text-[11px] font-extrabold text-[#FF3B5C] tabular-nums">
+              {{ telemetry().activeSegmentMeters | formatDistance }}
+            </div>
+            <div class="text-[9px] font-semibold text-gray-400 tabular-nums">
+              {{ bearingText() }}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl px-2 py-1.5 border border-gray-100 text-center">
+            <div class="text-[9px] font-bold text-gray-400 uppercase">Perím. est.</div>
+            <div class="text-[11px] font-extrabold text-[#141326] tabular-nums">
+              {{ telemetry().projectedPerimeterM | formatDistance }}
+            </div>
+            <div class="text-[9px] font-semibold text-gray-400">
+              @if (telemetry().closingSegmentMeters !== null && !telemetry().snappingToStart) {
+                Cierre {{ telemetry().closingSegmentMeters | formatDistance }}
+              } @else {
+                Cerrado
+              }
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl px-2 py-1.5 border border-gray-100 text-center">
+            <div class="text-[9px] font-bold text-gray-400 uppercase">Área est.</div>
+            <div class="text-[11px] font-extrabold text-[#5E5CE6] tabular-nums">
+              {{ telemetry().projectedAreaM2 | formatArea }}
+            </div>
+            <div class="text-[9px] font-semibold text-gray-400">
+              {{ vertexCount() }} {{ vertexCount() === 1 ? 'pto' : 'ptos' }}
+            </div>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>

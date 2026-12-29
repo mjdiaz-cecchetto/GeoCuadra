@@ -1,0 +1,29 @@
+:host {
+  display: block;
+}
+
+.header-action-btn,
+.header-title-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header-title-btn {
+  @media (min-width: 900px) {
+    pointer-events: none;
+  }
+}
+
+.mobile-count-badge,
+.mobile-sheet-toggle {
+  @media (min-width: 900px) {
+    display: none;
+  }
+}
+
+.panel-header {
+  @media (max-width: 899px) {
+    padding-top: 4px;
+    padding-bottom: 10px;
+  }
+}

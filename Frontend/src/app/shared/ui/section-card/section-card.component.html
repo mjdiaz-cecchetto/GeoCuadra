@@ -1,0 +1,14 @@
+<section
+  class="section-card rounded-2xl p-3.5 space-y-3"
+  [class.section-card--light]="surface() === 'light'"
+  [class.section-card--tinted]="surface() === 'tinted'"
+>
+  <div class="flex items-center justify-between gap-2">
+    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+      {{ title() }}
+    </span>
+    <ng-content select="[card-header-action]"></ng-content>
+  </div>
+
+  <ng-content></ng-content>
+</section>

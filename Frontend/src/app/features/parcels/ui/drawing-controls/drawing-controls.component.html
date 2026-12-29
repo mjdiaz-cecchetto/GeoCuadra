@@ -1,0 +1,129 @@
+<div class="space-y-3">
+  <div class="grid grid-cols-2 gap-2">
+    <button
+      type="button"
+      (click)="toggleDraw.emit()"
+      class="py-2.5 px-3 rounded-xl bg-[#FF3B5C] text-white text-xs font-bold hover:bg-[#ee2d4e] transition flex items-center justify-center gap-1.5"
+    >
+      <span
+        class="w-2 h-2 rounded-full bg-white"
+        [class.draw-dot--active]="isDrawing()"
+      ></span>
+      <span>{{ isDrawing() ? 'Tocá el mapa...' : 'Dibujar parcela' }}</span>
+    </button>
+
+    <button
+      type="button"
+      [disabled]="!canClose()"
+      (click)="closeParcel.emit()"
+      class="py-2.5 px-3 rounded-xl bg-[#5E5CE6] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#4c49d6] transition"
+    >
+      Cerrar y animar
+    </button>
+  </div>
+
+  <div class="flex items-center justify-between text-[11px] bg-[#F8F7FC] px-3 py-2 rounded-xl">
+    <span class="font-semibold text-gray-600">
+      Vértices actuales: {{ vertexCount() }} (mín. 3)
+    </span>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        [disabled]="vertexCount() === 0"
+        (click)="undoVertex.emit()"
+        class="font-bold text-[#5E5CE6] hover:underline disabled:opacity-40 disabled:no-underline"
+      >
+        Deshacer
+      </button>
+      <button
+        type="button"
+        (click)="cancelDraft.emit()"
+        class="font-bold text-rose-500 hover:underline"
+      >
+        Cancelar
+      </button>
+    </div>
+  </div>
+
+  <!-- Telemetría inmediata apenas se marca P1 (o en modo dibujo) -->
+  @if (isDrawing() || vertexCount() > 0) {
+    <div
+      class="draft-telemetry rounded-2xl p-3 border space-y-2.5 transition-colors"
+      [class.draft-telemetry--snap]="telemetry()?.snappingToStart"
+      [class.draft-telemetry--normal]="!telemetry()?.snappingToStart"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#5E5CE6]">
+          @if (telemetry()?.snappingToStart) {
+            Listo para cerrar en P1
+          } @else if (vertexCount() === 0) {
+            Esperando punto P1
+          } @else if (vertexCount() < 3) {
+            Trazado en curso (P1 → P2 → P3 → P1)
+          } @else {
+            Tocá P1 en el mapa para cerrar
+          }
+        </span>
+
+        @if (telemetry()?.activeSegmentMeters !== null && telemetry()?.activeSegmentMeters !== undefined) {
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#FF3B5C] border border-rose-100 tabular-nums">
+            Tramo: {{ telemetry()?.activeSegmentMeters | formatDistance }}
+          </span>
+        }
+      </div>
+
+      @if (vertexCount() >= 1 && telemetry()) {
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white rounded-xl px-2.5 py-1.5 border border-gray-100">
+            <div class="text-[9px] font-bold uppercase text-gray-400">Perímetro vivo</div>
+            <div class="text-xs font-extrabold text-[#141326] tabular-nums">
+              {{ telemetry()?.projectedPerimeterM | formatDistance }}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl px-2.5 py-1.5 border border-gray-100">
+            <div class="text-[9px] font-bold uppercase text-gray-400">Área proyectada</div>
+            <div class="text-xs font-extrabold text-[#5E5CE6] tabular-nums">
+              {{ telemetry()?.projectedAreaM2 | formatArea }}
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (vertices().length > 0) {
+        <div class="space-y-1 max-h-32 overflow-y-auto custom-scroll pr-0.5">
+          @for (v of vertices(); track v.index) {
+            <button
+              type="button"
+              (click)="onCopyVertex(v)"
+              title="Clic para copiar Lat, Lng"
+              class="w-full flex items-center justify-between gap-2 bg-white hover:bg-[#F5F4FB] rounded-lg px-2.5 py-1.5 border border-gray-100 text-left transition"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span
+                  class="vertex-badge text-[10px] font-extrabold px-1.5 py-0.5 rounded-full text-white shrink-0"
+                  [class.vertex-badge--start]="v.index === 0"
+                  [class.vertex-badge--point]="v.index > 0"
+                >
+                  {{ v.label }}
+                </span>
+                <span class="text-[10px] font-semibold text-[#141326] tabular-nums truncate">
+                  {{ v.lat | formatCoord: 5 : false }}, {{ v.lng | formatCoord: 5 : false }}
+                </span>
+              </div>
+
+              <span class="text-[10px] font-bold text-gray-400 shrink-0 tabular-nums">
+                @if (v.segmentMeters !== null) {
+                  +{{ v.segmentMeters | formatDistance }}
+                } @else {
+                  Inicio
+                }
+              </span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

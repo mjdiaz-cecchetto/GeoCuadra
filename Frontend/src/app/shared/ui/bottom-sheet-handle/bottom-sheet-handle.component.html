@@ -1,0 +1,15 @@
+<div
+  class="sheet-handle flex flex-col items-center justify-center pt-2 pb-1.5 cursor-grab active:cursor-grabbing select-none"
+  role="button"
+  tabindex="0"
+  [attr.aria-label]="'Cambiar altura de ' + label()"
+  (click)="onCycleSnap()"
+  (keydown.enter)="onCycleSnap()"
+  (keydown.space)="onCycleSnap()"
+  (touchstart)="onTouchStart($event)"
+  (touchmove)="onTouchMove($event)"
+  (touchend)="onTouchEnd()"
+  (touchcancel)="onTouchEnd()"
+>
+  <span class="w-10 h-1.5 rounded-full bg-gray-300"></span>
+</div>

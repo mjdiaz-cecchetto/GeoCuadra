@@ -1,0 +1,117 @@
+<div class="workspace relative w-screen h-screen overflow-hidden">
+  <app-parcel-map
+    [parcels]="state.parcels()"
+    [selectedParcelId]="state.selectedParcelId()"
+    [isDrawing]="state.isDrawing()"
+    [draftCoords]="state.draftCoords()"
+    [showGrid]="state.showGrid()"
+    [animSpeed]="state.animSpeed()"
+    [sheetSnap]="sheetSnap()"
+    [showCenterReticle]="mobileReticle()"
+    [commands$]="state.mapCommand$"
+    (mapClick)="onMapClick($event)"
+    (closeOnStart)="state.closeDraftAndAnimate()"
+    (cursorMove)="onCursorMove($event)"
+    (zoomChange)="state.updateMapZoom($event)"
+    (parcelSelect)="onParcelSelectFromMap($event)"
+    (animationFinished)="onAnimationFinished($event)"
+  ></app-parcel-map>
+
+  <app-map-telemetry-hud
+    [isDrawing]="state.isDrawing()"
+    [vertexCount]="state.draftVertexCount()"
+    [mapZoom]="state.mapZoom()"
+    [telemetry]="state.liveDraftTelemetry()"
+  ></app-map-telemetry-hud>
+
+  <app-map-floating-controls
+    [isDrawing]="state.isDrawing()"
+    [sheetSnap]="sheetSnap()"
+    (zoomIn)="state.zoomIn()"
+    (zoomOut)="state.zoomOut()"
+    (centerMap)="state.centerMap()"
+    (toggleDraw)="state.toggleDrawingMode()"
+  ></app-map-floating-controls>
+
+  <app-mobile-draw-dock
+    [isDrawing]="state.isDrawing()"
+    [vertexCount]="state.draftVertexCount()"
+    [canClose]="state.canCloseDraft()"
+    [snappingToStart]="state.isSnappingToStart()"
+    [reticleActive]="mobileReticle()"
+    (toggleReticle)="onToggleMobileReticle()"
+    (markCenter)="state.markCenterVertex()"
+    (undoVertex)="state.undoDraftVertex()"
+    (closeParcel)="state.closeDraftAndAnimate()"
+    (cancelDraft)="state.cancelDraft()"
+  ></app-mobile-draw-dock>
+
+  <aside
+    class="side-panel z-[1000] bg-white panel-shadow flex flex-col overflow-hidden"
+    [class.side-panel--collapsed]="sheetSnap() === 'collapsed'"
+    [class.side-panel--half]="sheetSnap() === 'half'"
+    [class.side-panel--expanded]="sheetSnap() === 'expanded'"
+    [class.side-panel--dragging]="isDraggingSheet()"
+    [style.height.px]="draggingHeightPx()"
+  >
+    <app-bottom-sheet-handle
+      class="mobile-sheet-handle shrink-0"
+      label="GeoCuadra"
+      [snap]="sheetSnap()"
+      (snapChange)="onSheetSnapChange($event)"
+      (dragStart)="onSheetDragStart()"
+      (dragMove)="onSheetDragMove($event)"
+      (dragEnd)="onSheetDragEnd($event)"
+    ></app-bottom-sheet-handle>
+
+    <app-side-panel-header
+      [parcelCount]="state.parcels().length"
+      [sheetSnap]="sheetSnap()"
+      (centerRequested)="state.centerMap()"
+      (exportRequested)="state.exportJson()"
+      (toggleSheetRequested)="onToggleSheetHeader()"
+    ></app-side-panel-header>
+
+    <div class="panel-body flex-1 overflow-y-auto custom-scroll px-5 py-4 space-y-4">
+      <app-drawing-controls
+        [isDrawing]="state.isDrawing()"
+        [vertexCount]="state.draftVertexCount()"
+        [canClose]="state.canCloseDraft()"
+        [vertices]="state.draftVerticesDetail()"
+        [telemetry]="state.liveDraftTelemetry()"
+        (toggleDraw)="state.toggleDrawingMode()"
+        (closeParcel)="state.closeDraftAndAnimate()"
+        (undoVertex)="state.undoDraftVertex()"
+        (cancelDraft)="state.cancelDraft()"
+        (copyCoord)="onCopyDraftCoord($event)"
+      ></app-drawing-controls>
+
+      <app-quadrant-animation-controls
+        [showGrid]="state.showGrid()"
+        [gridCols]="state.gridCols()"
+        [gridRows]="state.gridRows()"
+        [animSpeed]="state.animSpeed()"
+        (showGridChange)="state.setShowGrid($event)"
+        (gridColsChange)="state.updateGridCols($event)"
+        (gridRowsChange)="state.updateGridRows($event)"
+        (replayAnimation)="state.replayAnimation()"
+        (animSpeedChange)="onAnimSpeedChange($event)"
+      ></app-quadrant-animation-controls>
+
+      <app-parcel-form
+        [parcel]="state.selectedParcel()"
+        [metrics]="state.selectedMetrics()"
+        [geoSummary]="state.selectedGeoSummary()"
+        (saveParcel)="onSaveParcel($event)"
+        (deleteParcel)="state.deleteSelectedParcel()"
+        (copyCoordinates)="onCopyFormCoord($event)"
+      ></app-parcel-form>
+
+      <app-parcel-list
+        [items]="state.parcelListItems()"
+        [selectedParcelId]="state.selectedParcelId()"
+        (selectParcel)="onParcelSelectFromList($event)"
+      ></app-parcel-list>
+    </div>
+  </aside>
+</div>

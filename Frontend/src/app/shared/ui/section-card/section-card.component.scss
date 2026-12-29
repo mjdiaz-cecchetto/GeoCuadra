@@ -1,0 +1,13 @@
+:host {
+  display: block;
+}
+
+.section-card {
+  &--light {
+    background-color: #f8f7fc;
+  }
+
+  &--tinted {
+    background-color: #f6f5fc;
+  }
+}

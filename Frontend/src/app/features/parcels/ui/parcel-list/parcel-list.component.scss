@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.parcel-item {
+  &--active {
+    border-color: #5e5ce6;
+    background-color: #f5f4fb;
+  }
+
+  &--idle {
+    border-color: #f3f4f6;
+    background-color: #ffffff;
+
+    &:hover {
+      background-color: #f8f7fc;
+    }
+  }
+}
