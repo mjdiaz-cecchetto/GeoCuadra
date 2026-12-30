@@ -1,0 +1,132 @@
+@if (subQuadrants().length > 0) {
+  <app-section-card title="Sub-cuadrantes" surface="light">
+    <span card-header-action class="text-[10px] font-bold text-[#5E5CE6] tabular-nums">
+      {{ progressLabel() }}
+    </span>
+
+    <div class="space-y-2.5">
+      <!-- Contadores compactos por estado -->
+      <div class="flex flex-wrap gap-1.5">
+        @for (opt of statusOptions; track opt.status) {
+          <span
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+            [style.background-color]="opt.badgeBg"
+            [style.color]="opt.badgeText"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" [style.background-color]="opt.color"></span>
+            <span>{{ opt.label }}: {{ statusCounts()[opt.status] }}</span>
+          </span>
+        }
+      </div>
+
+      <!-- Selector rápido de celdas A1..Cn -->
+      <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scroll pr-0.5">
+        @for (cell of subQuadrants(); track cell.code) {
+          <button
+            type="button"
+            [disabled]="disabled()"
+            (click)="onSelectCell(cell.code)"
+            class="cell-chip px-2 py-1 rounded-lg border text-[11px] font-extrabold transition inline-flex items-center gap-1.5 disabled:opacity-45"
+            [class.cell-chip--selected]="cell.code === selectedCode()"
+            [class.cell-chip--idle]="cell.code !== selectedCode()"
+          >
+            <span
+              class="w-2 h-2 rounded-full shrink-0"
+              [style.background-color]="cell.color"
+            ></span>
+            <span>{{ cell.code }}</span>
+          </button>
+        }
+      </div>
+
+      @if (selectedCell(); as cell) {
+        <div class="bg-white rounded-xl p-3 border border-[#5E5CE6]/30 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span
+                class="px-2 py-0.5 rounded-full text-[11px] font-extrabold text-white shrink-0"
+                [style.background-color]="cell.color"
+              >
+                {{ cell.code }}
+              </span>
+              <span class="text-xs font-extrabold text-[#141326] tabular-nums">
+                {{ cell.areaM2 | formatArea }}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              (click)="clearSelection.emit()"
+              aria-label="Cerrar detalle de sub-cuadrante"
+              class="w-6 h-6 rounded-full bg-[#F8F7FC] text-gray-500 hover:text-[#141326] text-xs font-bold flex items-center justify-center transition"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 bg-[#F8F7FC] rounded-lg px-2.5 py-1.5">
+            <div class="min-w-0">
+              <div class="text-[9px] font-bold uppercase text-gray-400">Centroide</div>
+              <div class="text-[10px] font-bold text-[#141326] tabular-nums truncate">
+                {{ cell.centroid[0] | formatCoord: 6 : false }},
+                {{ cell.centroid[1] | formatCoord: 6 : false }}
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="onCopyCentroid()"
+              class="px-2 py-1 rounded-md bg-white text-[#5E5CE6] border border-gray-200 hover:bg-[#ECEAFE] text-[10px] font-bold shrink-0 transition"
+            >
+              Copiar
+            </button>
+          </div>
+
+          <div>
+            <div class="text-[10px] font-bold text-gray-500 mb-1.5">Estado del sub-cuadrante</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              @for (opt of statusOptions; track opt.status) {
+                <button
+                  type="button"
+                  [disabled]="disabled()"
+                  (click)="onStatusClick(opt.status)"
+                  class="status-btn px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition"
+                  [class.status-btn--active]="cell.status === opt.status"
+                  [class.status-btn--idle]="cell.status !== opt.status"
+                  [style.border-color]="cell.status === opt.status ? opt.color : null"
+                  [style.background-color]="cell.status === opt.status ? opt.badgeBg : null"
+                  [style.color]="cell.status === opt.status ? opt.badgeText : null"
+                >
+                  <span class="w-2 h-2 rounded-full shrink-0" [style.background-color]="opt.color"></span>
+                  <span class="truncate">{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <input
+              type="text"
+              [value]="draftNotes()"
+              (input)="onNotesInput($event)"
+              (keydown.enter)="onSaveNotes()"
+              placeholder="Nota del cuadrante {{ cell.code }}..."
+              class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#F8F7FC] border border-gray-200 text-xs text-[#141326]"
+            />
+            <button
+              type="button"
+              [disabled]="disabled()"
+              (click)="onSaveNotes()"
+              class="px-2.5 py-1.5 rounded-lg bg-[#141326] text-white text-[11px] font-bold hover:bg-[#252340] transition shrink-0"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      } @else {
+        <p class="text-[11px] text-gray-400">
+          Tocá un sub-cuadrante en el mapa o arriba para inspeccionar su área y asignar estado.
+        </p>
+      }
+    </div>
+  </app-section-card>
+}

@@ -1,0 +1,85 @@
+@if (open()) {
+  <div
+    class="confirm-backdrop fixed inset-0 z-[1300] flex items-center justify-center p-4"
+    role="presentation"
+    (click)="onBackdropClick()"
+  >
+    <div
+      class="confirm-card bg-white rounded-3xl panel-shadow border border-gray-100 w-full max-w-sm p-5 space-y-4"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="title()"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start gap-3">
+        <div
+          class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+          [class.bg-rose-50]="variant() === 'danger'"
+          [class.text-rose-600]="variant() === 'danger'"
+          [class.bg-[#F5F4FB]]="variant() !== 'danger'"
+          [class.text-[#5E5CE6]]="variant() !== 'danger'"
+        >
+          @if (variant() === 'danger') {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M3 6h18"></path>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          } @else {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          }
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <h2 class="text-sm font-extrabold text-[#141326] leading-snug">
+            {{ title() }}
+          </h2>
+          <p class="text-xs text-gray-600 mt-1 leading-relaxed">
+            {{ message() }}
+          </p>
+          @if (detail()) {
+            <div class="mt-2 px-2.5 py-1.5 rounded-xl bg-[#F8F7FC] border border-gray-100 text-[11px] font-semibold text-gray-500">
+              {{ detail() }}
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row-reverse gap-2 pt-1">
+        <button
+          type="button"
+          (click)="confirm.emit()"
+          class="flex-1 py-2.5 px-3.5 rounded-xl text-xs font-bold text-white transition"
+          [class.bg-rose-600]="variant() === 'danger'"
+          [class.hover:bg-rose-700]="variant() === 'danger'"
+          [class.bg-[#5E5CE6]]="variant() !== 'danger'"
+          [class.hover:bg-[#4c49d6]]="variant() !== 'danger'"
+        >
+          {{ confirmLabel() }}
+        </button>
+
+        @if (secondaryLabel()) {
+          <button
+            type="button"
+            (click)="secondary.emit()"
+            class="flex-1 py-2.5 px-3.5 rounded-xl bg-[#141326] text-white text-xs font-bold hover:bg-[#252340] transition"
+          >
+            {{ secondaryLabel() }}
+          </button>
+        }
+
+        <button
+          type="button"
+          (click)="cancel.emit()"
+          class="py-2.5 px-3.5 rounded-xl bg-[#F5F4FB] text-[#141326] text-xs font-bold hover:bg-[#ECEAFE] transition"
+        >
+          {{ cancelLabel() }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

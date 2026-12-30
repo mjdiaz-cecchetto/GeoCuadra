@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+.report-backdrop {
+  background: rgba(20, 19, 38, 0.52);
+  backdrop-filter: blur(4px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

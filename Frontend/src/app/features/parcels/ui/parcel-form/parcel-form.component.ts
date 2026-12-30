@@ -35,14 +35,32 @@ export class ParcelFormComponent {
   readonly parcel = input<Parcel | null>(null);
   readonly metrics = input<ParcelMetrics | null>(null);
   readonly geoSummary = input<ParcelGeoSummary | null>(null);
+  readonly isEditingGeometry = input<boolean>(false);
+  readonly isSplittingParcel = input<boolean>(false);
+  readonly editingHasSelfIntersection = input<boolean>(false);
+  readonly activeEditVertexIndex = input<number | null>(null);
+  readonly canRemoveEditingVertex = input<boolean>(false);
 
   readonly saveParcel = output<ParcelUpdatePayload>();
   readonly deleteParcel = output<void>();
+  readonly openReport = output<void>();
+  readonly startGeometryEdit = output<void>();
+  readonly startParcelSplit = output<void>();
+  readonly openOriginHistory = output<string>();
+  readonly saveGeometryEdit = output<void>();
+  readonly discardGeometryEdit = output<void>();
+  readonly selectEditVertex = output<number>();
+  readonly removeEditVertex = output<number>();
   readonly copyCoordinates = output<{ text: string; label: string }>();
 
   readonly useOptions = PARCEL_USE_OPTIONS;
   readonly hasSelection = computed(() => this.parcel() !== null);
-  readonly showVerticesTable = signal<boolean>(true);
+  readonly showGeoDetails = signal<boolean>(
+    typeof window === 'undefined' || window.innerWidth >= 900
+  );
+  readonly showVerticesTable = signal<boolean>(
+    typeof window === 'undefined' || window.innerWidth >= 900
+  );
 
   readonly perimeterDisplay = computed(() => {
     const m = this.metrics();
@@ -62,23 +80,42 @@ export class ParcelFormComponent {
     notes: [''],
   });
 
+  private lastSyncedSignature = '';
+
   constructor() {
     effect(() => {
       const selected = this.parcel();
       if (!selected) {
-        this.form.reset(
-          {
-            name: '',
-            owner: '',
-            use: 'Residencial',
-            color: MAP_CONFIG.defaultParcelColor,
-            notes: '',
-          },
-          { emitEvent: false }
-        );
+        if (this.lastSyncedSignature !== '') {
+          this.lastSyncedSignature = '';
+          this.form.reset(
+            {
+              name: '',
+              owner: '',
+              use: 'Residencial',
+              color: MAP_CONFIG.defaultParcelColor,
+              notes: '',
+            },
+            { emitEvent: false }
+          );
+        }
         return;
       }
 
+      const signature = [
+        selected.id,
+        selected.name,
+        selected.owner || '',
+        selected.use || 'Residencial',
+        selected.color || MAP_CONFIG.defaultParcelColor,
+        selected.notes || '',
+      ].join('|');
+
+      if (signature === this.lastSyncedSignature) {
+        return;
+      }
+
+      this.lastSyncedSignature = signature;
       this.form.reset(
         {
           name: selected.name,
@@ -107,6 +144,10 @@ export class ParcelFormComponent {
     });
   }
 
+  toggleGeoDetails(): void {
+    this.showGeoDetails.update((v) => !v);
+  }
+
   toggleVerticesTable(): void {
     this.showVerticesTable.update((v) => !v);
   }
@@ -121,7 +162,16 @@ export class ParcelFormComponent {
   }
 
   onCopyVertex(vertex: VertexGeoDetail): void {
+    if (this.isEditingGeometry()) {
+      this.selectEditVertex.emit(vertex.index);
+      return;
+    }
     const text = `${vertex.lat.toFixed(6)}, ${vertex.lng.toFixed(6)}`;
     this.copyCoordinates.emit({ text, label: `Vértice ${vertex.label}` });
+  }
+
+  onRemoveVertex(event: MouseEvent, index: number): void {
+    event.stopPropagation();
+    this.removeEditVertex.emit(index);
   }
 }

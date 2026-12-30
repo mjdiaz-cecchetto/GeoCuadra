@@ -39,4 +39,14 @@
   &--snap {
     background-color: #10b981;
   }
+
+  &--gps-idle {
+    background-color: #eff6ff;
+    color: #2563eb;
+  }
+
+  &--gps-active {
+    background-color: #2563eb;
+    color: #ffffff;
+  }
 }

@@ -5,57 +5,38 @@ import {
   ElementRef,
   NgZone,
   OnDestroy,
+  computed,
   effect,
   inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
-import type { Feature, LineString } from 'geojson';
 import * as L from 'leaflet';
 import { Observable, Subscription } from 'rxjs';
-import { MAP_CONFIG } from '@core/config/map.config';
+import { BaseMapLayerId, MAP_CONFIG } from '@core/config/map.config';
+import { GpsPosition } from '@core/services/geolocation.service';
 import { BottomSheetSnap } from '@shared/index';
-import { AnimSpeed, LatLngTuple, LngLat, MapCommand, Parcel } from '../../models/parcel.model';
+import {
+  AnimSpeed,
+  LatLngTuple,
+  LngLat,
+  MapCommand,
+  Parcel,
+  SUB_QUADRANT_STATUS_MAP,
+  SearchPin,
+  SplitPieceDraft,
+  SubQuadrantStatus,
+} from '../../models/parcel.model';
 import { ParcelGeometryService } from '../../services/parcel-geometry.service';
+import { MapAnimationController } from './controllers/map-animation.controller';
+import { MapBaseOverlaysController } from './controllers/map-base-overlays.controller';
+import { MapMeasureController } from './controllers/map-measure.controller';
 
 interface ParcelLayerEntry {
   polygon: L.Polygon;
   gridLayer: L.LayerGroup;
   labelMarker: L.Marker;
-}
-
-interface AnimatedGridLine {
-  polyline: L.Polyline;
-  start: LatLngTuple;
-  end: LatLngTuple;
-  startDelay: number;
-  duration: number;
-}
-
-interface PerimeterAnimationState {
-  active: boolean;
-  phase: 'perimeter' | 'grid';
-  parcelId: string | null;
-  parcelName: string;
-  parcelColor: string;
-  revealAfter: boolean;
-  lineGeo: Feature<LineString> | null;
-  totalKm: number;
-  vertexCumulativeKm: number[];
-  vertexLatLngs: LatLngTuple[];
-  lastTriggeredVertexIdx: number;
-  progress: number;
-  perimeterDurationMs: number;
-  gridElapsedMs: number;
-  gridTotalDurationMs: number;
-  gridSegments: AnimatedGridLine[];
-  gridAnimLayer: L.LayerGroup | null;
-  lastTs: number | null;
-  rafId: number | null;
-  traveledLayer: L.Polyline | null;
-  pendingLayer: L.Polyline | null;
-  riderMarker: L.Marker | null;
 }
 
 export interface CursorUpdateEvent {
@@ -81,59 +62,71 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
 
   readonly parcels = input<Parcel[]>([]);
   readonly selectedParcelId = input<string | null>(null);
+  readonly selectedSubQuadrantCode = input<string | null>(null);
+  readonly editingParcelId = input<string | null>(null);
+  readonly editingCoords = input<LngLat[]>([]);
+  readonly activeEditVertexIndex = input<number | null>(null);
+  readonly splittingParcelId = input<string | null>(null);
+  readonly splitPieces = input<SplitPieceDraft[]>([]);
+  readonly cutLineCoords = input<LngLat[]>([]);
+  readonly highlightedHistoryParcel = input<Parcel | null>(null);
+  readonly searchPin = input<SearchPin | null>(null);
+  readonly isMeasuring = input<boolean>(false);
+  readonly measureCoords = input<LngLat[]>([]);
   readonly isDrawing = input<boolean>(false);
   readonly draftCoords = input<LngLat[]>([]);
   readonly showGrid = input<boolean>(true);
   readonly animSpeed = input<AnimSpeed>(1);
+  readonly baseLayer = input<BaseMapLayerId>(MAP_CONFIG.defaultBaseLayer);
+  readonly gpsPosition = input<GpsPosition | null>(null);
   readonly sheetSnap = input<BottomSheetSnap>('half');
   readonly showCenterReticle = input<boolean>(false);
   readonly commands$ = input<Observable<MapCommand> | null>(null);
+
+  readonly isDarkBaseLayer = computed(
+    () => this.baseLayer() === 'satellite' || this.baseLayer() === 'hybrid'
+  );
 
   readonly mapClick = output<LngLat>();
   readonly closeOnStart = output<void>();
   readonly cursorMove = output<CursorUpdateEvent>();
   readonly zoomChange = output<number>();
   readonly parcelSelect = output<string>();
+  readonly subQuadrantSelect = output<{ parcelId: string; code: string }>();
+  readonly editVertexSelect = output<number>();
+  readonly editVertexMove = output<{ index: number; coord: LngLat }>();
+  readonly editVertexInsert = output<{ afterIndex: number; coord: LngLat }>();
+  readonly editVertexRemove = output<number>();
+  readonly splitMapClick = output<LngLat>();
+  readonly measureMapClick = output<LngLat>();
   readonly animationFinished = output<string>();
 
   private map: L.Map | null = null;
+  private baseOverlays: MapBaseOverlaysController | null = null;
+  private animator: MapAnimationController | null = null;
+  private measureCtrl: MapMeasureController | null = null;
+
+  private editGroup: L.LayerGroup | null = null;
+  private editAuxGroup: L.LayerGroup | null = null;
+  private editPolygon: L.Polygon | null = null;
+  private editVertexMarkers: L.Marker[] = [];
+  private liveEditCoords: LngLat[] = [];
+  private isDraggingEditVertex = false;
+  private lastEditMoveEmitTs = 0;
+
+  private splitGroup: L.LayerGroup | null = null;
+  private splitRubberBandGroup: L.LayerGroup | null = null;
   private draftGroup: L.LayerGroup | null = null;
   private rubberBandGroup: L.LayerGroup | null = null;
-  private rippleGroup: L.LayerGroup | null = null;
   private startVertexMarker: L.Marker | null = null;
+
   private readonly parcelLayers = new Map<string, ParcelLayerEntry>();
 
   private commandSub: Subscription | null = null;
   private resizeTimer: ReturnType<typeof setTimeout> | null = null;
-  private hiddenGridParcelId: string | null = null;
   private lastCursorLatLng: L.LatLng | null = null;
   private lastSnappingState = false;
   private lastCursorEmitTs = 0;
-
-  private readonly animState: PerimeterAnimationState = {
-    active: false,
-    phase: 'perimeter',
-    parcelId: null,
-    parcelName: '',
-    parcelColor: MAP_CONFIG.defaultParcelColor,
-    revealAfter: false,
-    lineGeo: null,
-    totalKm: 0,
-    vertexCumulativeKm: [],
-    vertexLatLngs: [],
-    lastTriggeredVertexIdx: -1,
-    progress: 0,
-    perimeterDurationMs: 4600,
-    gridElapsedMs: 0,
-    gridTotalDurationMs: 950,
-    gridSegments: [],
-    gridAnimLayer: null,
-    lastTs: null,
-    rafId: null,
-    traveledLayer: null,
-    pendingLayer: null,
-    riderMarker: null,
-  };
 
   constructor() {
     effect(() => {
@@ -158,17 +151,119 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       const list = this.parcels();
       const selectedId = this.selectedParcelId();
+      const selectedSubCode = this.selectedSubQuadrantCode();
+      const editingId = this.editingParcelId();
+      const splittingId = this.splittingParcelId();
+      const drawing = this.isDrawing();
+      const measuring = this.isMeasuring();
       const displayGrid = this.showGrid();
+      const darkBase = this.isDarkBaseLayer();
       if (this.map) {
-        this.syncParcelLayers(list, selectedId, displayGrid);
+        this.syncParcelLayers(
+          list,
+          selectedId,
+          selectedSubCode,
+          editingId,
+          splittingId,
+          drawing || measuring,
+          displayGrid,
+          darkBase
+        );
       }
+    });
+
+    effect(() => {
+      const editingId = this.editingParcelId();
+      const coords = this.editingCoords();
+      const activeIdx = this.activeEditVertexIndex();
+      const displayGrid = this.showGrid();
+      const darkBase = this.isDarkBaseLayer();
+      const parcels = this.parcels();
+      if (this.map) {
+        this.syncEditGeometryLayer(editingId, coords, activeIdx, displayGrid, darkBase, parcels);
+      }
+    });
+
+    effect(() => {
+      const splittingId = this.splittingParcelId();
+      const pieces = this.splitPieces();
+      const cutCoords = this.cutLineCoords();
+      const darkBase = this.isDarkBaseLayer();
+      if (this.map) {
+        this.renderSplitLayers(splittingId, pieces, cutCoords, darkBase);
+        if (!splittingId) {
+          this.splitRubberBandGroup?.clearLayers();
+        } else if (this.lastCursorLatLng) {
+          this.updateSplitRubberBand(this.lastCursorLatLng);
+        }
+      }
+    });
+
+    effect(() => {
+      const measuring = this.isMeasuring();
+      const coords = this.measureCoords();
+      const darkBase = this.isDarkBaseLayer();
+      if (this.measureCtrl) {
+        this.measureCtrl.render(measuring, coords, darkBase);
+        if (measuring && this.lastCursorLatLng) {
+          this.measureCtrl.updateRubberBand(true, coords, this.lastCursorLatLng, darkBase);
+        }
+      }
+    });
+
+    effect(() => {
+      const historyParcel = this.highlightedHistoryParcel();
+      this.baseOverlays?.renderHistoryOverlay(historyParcel);
+    });
+
+    effect(() => {
+      const pin = this.searchPin();
+      this.baseOverlays?.renderSearchPin(pin);
+    });
+
+    effect(() => {
+      const layer = this.baseLayer();
+      this.baseOverlays?.applyBaseLayer(layer);
+    });
+
+    effect(() => {
+      const pos = this.gpsPosition();
+      this.baseOverlays?.renderGpsPosition(pos);
     });
   }
 
   ngAfterViewInit(): void {
     this.initMap();
+    this.baseOverlays?.applyBaseLayer(this.baseLayer());
+    this.baseOverlays?.renderHistoryOverlay(this.highlightedHistoryParcel());
+    this.baseOverlays?.renderSearchPin(this.searchPin());
+    this.baseOverlays?.renderGpsPosition(this.gpsPosition());
+    this.measureCtrl?.render(this.isMeasuring(), this.measureCoords(), this.isDarkBaseLayer());
     this.renderDraft(this.draftCoords());
-    this.syncParcelLayers(this.parcels(), this.selectedParcelId(), this.showGrid());
+    this.syncParcelLayers(
+      this.parcels(),
+      this.selectedParcelId(),
+      this.selectedSubQuadrantCode(),
+      this.editingParcelId(),
+      this.splittingParcelId(),
+      this.isDrawing() || this.isMeasuring(),
+      this.showGrid(),
+      this.isDarkBaseLayer()
+    );
+    this.syncEditGeometryLayer(
+      this.editingParcelId(),
+      this.editingCoords(),
+      this.activeEditVertexIndex(),
+      this.showGrid(),
+      this.isDarkBaseLayer(),
+      this.parcels()
+    );
+    this.renderSplitLayers(
+      this.splittingParcelId(),
+      this.splitPieces(),
+      this.cutLineCoords(),
+      this.isDarkBaseLayer()
+    );
 
     const commands = this.commands$();
     if (commands) {
@@ -187,7 +282,9 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     }
 
     this.commandSub?.unsubscribe();
-    this.clearAnimLayers();
+    this.animator?.destroy();
+    this.measureCtrl?.destroy();
+    this.baseOverlays?.destroy();
 
     if (this.map) {
       this.map.remove();
@@ -205,30 +302,35 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
       tapTolerance: 18,
     }).setView(MAP_CONFIG.defaultCenter, MAP_CONFIG.defaultZoom);
 
-    let switched = false;
-    const primary = L.tileLayer(MAP_CONFIG.primaryTileUrl, {
-      attribution: MAP_CONFIG.primaryTileAttribution,
-      maxZoom: MAP_CONFIG.maxZoom,
+    this.baseOverlays = new MapBaseOverlaysController(this.map, this.geometry);
+    this.measureCtrl = new MapMeasureController(this.map, this.geometry);
+    this.animator = new MapAnimationController(this.map, this.ngZone, this.geometry, {
+      getSpeed: () => this.animSpeed(),
+      getShowGrid: () => this.showGrid(),
+      isDarkBase: () => this.isDarkBaseLayer(),
+      getParcelById: (id) => this.parcels().find((item) => item.id === id),
+      setParcelFillOpacity: (parcelId, opacity) => {
+        this.parcelLayers.get(parcelId)?.polygon.setStyle({ fillOpacity: opacity });
+      },
+      rerenderParcel: (parcel) => {
+        this.renderParcelOnMap(
+          parcel,
+          parcel.id === this.selectedParcelId(),
+          parcel.id === this.selectedParcelId() ? this.selectedSubQuadrantCode() : null,
+          this.isInteractionLocked(),
+          this.showGrid()
+        );
+      },
+      spawnRipple: (latLng, variant) => this.baseOverlays?.spawnRipple(latLng, variant),
+      onFinished: (name) => this.animationFinished.emit(name),
     });
 
-    primary.on('tileerror', () => {
-      if (switched || !this.map) {
-        return;
-      }
-      switched = true;
-      this.map.removeLayer(primary);
-      L.tileLayer(MAP_CONFIG.fallbackTileUrl, {
-        attribution: MAP_CONFIG.fallbackTileAttribution,
-        subdomains: MAP_CONFIG.fallbackSubdomains,
-        maxZoom: MAP_CONFIG.maxZoom,
-      }).addTo(this.map);
-    });
-
-    primary.addTo(this.map);
-
+    this.editGroup = L.layerGroup().addTo(this.map);
+    this.editAuxGroup = L.layerGroup().addTo(this.map);
+    this.splitGroup = L.layerGroup().addTo(this.map);
+    this.splitRubberBandGroup = L.layerGroup().addTo(this.map);
     this.draftGroup = L.layerGroup().addTo(this.map);
     this.rubberBandGroup = L.layerGroup().addTo(this.map);
-    this.rippleGroup = L.layerGroup().addTo(this.map);
 
     this.ngZone.runOutsideAngular(() => {
       this.map?.on('mousemove', (event: L.LeafletMouseEvent) => {
@@ -240,6 +342,8 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
 
       this.map?.on('mouseout', () => {
         this.lastCursorLatLng = null;
+        this.splitRubberBandGroup?.clearLayers();
+        this.measureCtrl?.clearRubberBand();
         if (!this.showCenterReticle()) {
           this.clearRubberBand();
           const center = this.map?.getCenter();
@@ -265,6 +369,24 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     });
 
     this.map.on('click', (event: L.LeafletMouseEvent) => {
+      if (this.isMeasuring()) {
+        this.baseOverlays?.spawnRipple([event.latlng.lat, event.latlng.lng], 'indigo');
+        this.ngZone.run(() => {
+          this.measureMapClick.emit([event.latlng.lng, event.latlng.lat]);
+        });
+        return;
+      }
+
+      if (this.splittingParcelId()) {
+        const snapped = this.resolveSplitSnapCoord(event.latlng);
+        const finalCoord = snapped.coord;
+        this.baseOverlays?.spawnRipple([finalCoord[1], finalCoord[0]], 'indigo');
+        this.ngZone.run(() => {
+          this.splitMapClick.emit(finalCoord);
+        });
+        return;
+      }
+
       if (!this.isDrawing()) {
         return;
       }
@@ -276,12 +398,24 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
       }
 
       const isFirst = coords.length === 0;
-      this.spawnRipple([event.latlng.lat, event.latlng.lng], isFirst ? 'indigo' : 'coral');
+      this.baseOverlays?.spawnRipple(
+        [event.latlng.lat, event.latlng.lng],
+        isFirst ? 'indigo' : 'coral'
+      );
       this.emitCursorUpdate([event.latlng.lng, event.latlng.lat], false, true);
       this.ngZone.run(() => {
         this.mapClick.emit([event.latlng.lng, event.latlng.lat]);
       });
     });
+  }
+
+  private isInteractionLocked(): boolean {
+    return (
+      this.isDrawing() ||
+      this.isMeasuring() ||
+      this.editingParcelId() !== null ||
+      this.splittingParcelId() !== null
+    );
   }
 
   private syncCenterReticlePreview(): void {
@@ -307,6 +441,30 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
 
   private handleMouseMove(latlng: L.LatLng): void {
     this.lastCursorLatLng = latlng;
+
+    if (this.isMeasuring()) {
+      this.clearRubberBand();
+      this.splitRubberBandGroup?.clearLayers();
+      this.measureCtrl?.updateRubberBand(
+        true,
+        this.measureCoords(),
+        latlng,
+        this.isDarkBaseLayer()
+      );
+      this.emitCursorUpdate([latlng.lng, latlng.lat], false, false);
+      return;
+    }
+
+    this.measureCtrl?.clearRubberBand();
+
+    if (this.splittingParcelId()) {
+      this.clearRubberBand();
+      this.updateSplitRubberBand(latlng);
+      this.emitCursorUpdate([latlng.lng, latlng.lat], false, false);
+      return;
+    }
+
+    this.splitRubberBandGroup?.clearLayers();
     const coords = this.draftCoords();
     const drawing = this.isDrawing();
     const snapping = drawing && coords.length >= 3 && this.isNearStartVertex(latlng, coords);
@@ -355,7 +513,7 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
 
   private triggerCloseOnStart(startCoord: LngLat): void {
     this.clearRubberBand();
-    this.spawnRipple([startCoord[1], startCoord[0]], 'emerald');
+    this.baseOverlays?.spawnRipple([startCoord[1], startCoord[0]], 'emerald');
     this.ngZone.run(() => {
       this.closeOnStart.emit();
     });
@@ -374,7 +532,7 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     }
 
     const isFirst = coords.length === 0;
-    this.spawnRipple([center.lat, center.lng], isFirst ? 'indigo' : 'coral');
+    this.baseOverlays?.spawnRipple([center.lat, center.lng], isFirst ? 'indigo' : 'coral');
     this.emitCursorUpdate([center.lng, center.lat], false, true);
     this.ngZone.run(() => {
       this.mapClick.emit([center.lng, center.lat]);
@@ -413,27 +571,40 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     const startLatLng: LatLngTuple = [startVertex[1], startVertex[0]];
 
     if (coords.length >= 2) {
-      const previewCoords: LatLngTuple[] = snapping
-        ? coords.map((c) => [c[1], c[0]])
-        : [...coords.map((c): LatLngTuple => [c[1], c[0]]), targetLatLng];
+      const previewLngLats: LngLat[] = snapping ? coords : [...coords, targetLngLat];
+      const previewCoords: LatLngTuple[] = previewLngLats.map((c) => [c[1], c[0]]);
+      const crossings = this.geometry.findSelfIntersections(previewLngLats);
+      const hasCrossing = crossings.length > 0;
 
       L.polygon(previewCoords, {
         stroke: false,
-        fillColor: snapping ? '#10B981' : '#5E5CE6',
-        fillOpacity: snapping ? 0.2 : 0.1,
+        fillColor: hasCrossing ? '#EF4444' : snapping ? '#10B981' : '#5E5CE6',
+        fillOpacity: hasCrossing ? 0.24 : snapping ? 0.2 : 0.1,
         interactive: false,
       }).addTo(this.rubberBandGroup);
 
       if (!snapping) {
         L.polyline([targetLatLng, startLatLng], {
-          color: '#5E5CE6',
-          weight: 2,
-          opacity: 0.65,
+          color: hasCrossing ? '#EF4444' : this.isDarkBaseLayer() ? '#C7D2FE' : '#5E5CE6',
+          weight: hasCrossing ? 2.6 : this.isDarkBaseLayer() ? 2.2 : 2,
+          opacity: hasCrossing ? 0.9 : this.isDarkBaseLayer() ? 0.85 : 0.65,
           dashArray: '4 7',
           className: 'closing-guide-line',
           interactive: false,
         }).addTo(this.rubberBandGroup);
       }
+
+      crossings.forEach((pt) => {
+        L.marker([pt[1], pt[0]], {
+          interactive: false,
+          zIndexOffset: 940,
+          icon: L.divIcon({
+            className: 'custom-div-icon',
+            html: '<div class="self-intersection-pin" title="Bordes cruzados">!</div>',
+            iconSize: [0, 0],
+          }),
+        }).addTo(this.rubberBandGroup!);
+      });
     }
 
     L.polyline([lastLatLng, targetLatLng], {
@@ -490,33 +661,6 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     this.lastSnappingState = false;
   }
 
-  private spawnRipple(latLng: LatLngTuple, variant: 'coral' | 'indigo' | 'emerald'): void {
-    if (!this.rippleGroup) {
-      return;
-    }
-
-    const variantClass =
-      variant === 'indigo'
-        ? 'vertex-ripple--indigo'
-        : variant === 'emerald'
-          ? 'vertex-ripple--emerald'
-          : '';
-
-    const marker = L.marker(latLng, {
-      interactive: false,
-      zIndexOffset: 900,
-      icon: L.divIcon({
-        className: 'custom-div-icon',
-        html: `<div class="vertex-ripple ${variantClass}"></div>`,
-        iconSize: [0, 0],
-      }),
-    }).addTo(this.rippleGroup);
-
-    setTimeout(() => {
-      this.rippleGroup?.removeLayer(marker);
-    }, 760);
-  }
-
   private handleCommand(command: MapCommand): void {
     switch (command.type) {
       case 'centerAll':
@@ -524,6 +668,9 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
         break;
       case 'focusParcel':
         this.focusParcel(command.parcelId);
+        break;
+      case 'focusCoordinate':
+        this.focusCoordinate(command.lat, command.lng, command.zoom, command.ripple);
         break;
       case 'zoomIn':
         this.map?.zoomIn();
@@ -535,14 +682,29 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
         this.markVertexAtMapCenter();
         break;
       case 'startAnimation':
-        this.startPerimeterAnimation(command.parcel, command.revealAfter);
+        this.animator?.start(command.parcel, command.revealAfter);
         break;
       case 'stopAnimation':
-        if (!command.parcelId || this.animState.parcelId === command.parcelId) {
-          this.hiddenGridParcelId = null;
-          this.clearAnimLayers();
-        }
+        this.animator?.stop(command.parcelId);
         break;
+    }
+  }
+
+  private focusCoordinate(
+    lat: number,
+    lng: number,
+    zoom?: number,
+    ripple?: 'indigo' | 'coral' | 'emerald'
+  ): void {
+    if (!this.map) {
+      return;
+    }
+    const targetZoom = typeof zoom === 'number' ? zoom : Math.max(this.map.getZoom(), 17);
+    this.map.flyTo([lat, lng], Math.min(targetZoom, MAP_CONFIG.maxZoom), {
+      duration: 0.65,
+    });
+    if (ripple) {
+      this.baseOverlays?.spawnRipple([lat, lng], ripple);
     }
   }
 
@@ -588,7 +750,20 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    const canClose = coords.length >= 3;
+    const draftCrossings = this.geometry.findSelfIntersections(coords);
+    draftCrossings.forEach((pt) => {
+      L.marker([pt[1], pt[0]], {
+        interactive: false,
+        zIndexOffset: 930,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: '<div class="self-intersection-pin" title="Bordes cruzados">!</div>',
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.draftGroup!);
+    });
+
+    const canClose = coords.length >= 3 && draftCrossings.length === 0;
     latLngs.forEach((ll, idx) => {
       const isStart = idx === 0;
       const classes = [
@@ -629,7 +804,12 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
   private syncParcelLayers(
     list: Parcel[],
     selectedId: string | null,
-    displayGrid: boolean
+    selectedSubCode: string | null,
+    editingId: string | null,
+    splittingId: string | null,
+    isMapModeActive: boolean,
+    displayGrid: boolean,
+    darkBase: boolean
   ): void {
     if (!this.map) {
       return;
@@ -643,14 +823,28 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     });
 
     list.forEach((parcel) => {
-      this.renderParcelOnMap(parcel, parcel.id === selectedId, displayGrid);
+      if (parcel.id === editingId || parcel.id === splittingId) {
+        this.removeParcelLayer(parcel.id);
+        return;
+      }
+      this.renderParcelOnMap(
+        parcel,
+        parcel.id === selectedId,
+        parcel.id === selectedId ? selectedSubCode : null,
+        isMapModeActive || editingId !== null || splittingId !== null,
+        displayGrid,
+        darkBase
+      );
     });
   }
 
   private renderParcelOnMap(
     parcel: Parcel,
     isSelected: boolean,
-    displayGrid: boolean
+    selectedSubCode: string | null,
+    disableSubQuadrantInteraction: boolean,
+    displayGrid: boolean,
+    darkBase = this.isDarkBaseLayer()
   ): void {
     if (!this.map) {
       return;
@@ -659,17 +853,25 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     this.removeParcelLayer(parcel.id);
 
     const latLngs: L.LatLngExpression[] = parcel.coords.map((c) => [c[1], c[0]]);
-    const isAnimatingThis = this.hiddenGridParcelId === parcel.id;
+    const isAnimatingThis = this.animator?.getHiddenParcelId() === parcel.id;
 
     const polygon = L.polygon(latLngs, {
       color: parcel.color || MAP_CONFIG.defaultParcelColor,
-      weight: isSelected ? 3.5 : 2,
+      weight: isSelected ? (darkBase ? 4 : 3.5) : darkBase ? 2.5 : 2,
       fillColor: parcel.color || MAP_CONFIG.defaultParcelColor,
-      fillOpacity: isAnimatingThis ? 0.05 : isSelected ? 0.24 : 0.14,
+      fillOpacity: isAnimatingThis
+        ? 0.06
+        : isSelected
+          ? darkBase
+            ? 0.24
+            : 0.18
+          : darkBase
+            ? 0.18
+            : 0.14,
     }).addTo(this.map);
 
     polygon.on('click', () => {
-      if (this.isDrawing()) {
+      if (this.isInteractionLocked()) {
         return;
       }
       this.ngZone.run(() => {
@@ -680,26 +882,77 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     const gridLayer = L.layerGroup();
     const shouldRenderGrid = displayGrid && !isAnimatingThis;
     if (shouldRenderGrid) {
-      const lines = this.geometry.buildQuadrantLines(
+      const cells = this.geometry.buildSubQuadrants(
         parcel.coords,
         parcel.gridCols || MAP_CONFIG.defaultGridCols,
         parcel.gridRows || MAP_CONFIG.defaultGridRows
       );
 
-      lines.forEach((segment) => {
-        L.polyline(segment, {
-          color: '#5E5CE6',
-          weight: 1.4,
-          opacity: 0.74,
-          dashArray: '4 4',
-        }).addTo(gridLayer);
-      });
+      if (cells.length > 0) {
+        const savedMap = parcel.subQuadrants ?? {};
+        cells.forEach((cell) => {
+          const status: SubQuadrantStatus = savedMap[cell.code]?.status ?? 'Pendiente';
+          const statusMeta = SUB_QUADRANT_STATUS_MAP[status];
+          const isCellSelected = isSelected && selectedSubCode === cell.code;
+          const cellLatLngs: LatLngTuple[] = cell.coords.map((pt) => [pt[1], pt[0]]);
+
+          const cellPoly = L.polygon(cellLatLngs, {
+            color: isCellSelected
+              ? darkBase
+                ? '#FFFFFF'
+                : '#141326'
+              : darkBase
+                ? '#E0E7FF'
+                : '#5E5CE6',
+            weight: isCellSelected ? 2.8 : darkBase ? 1.4 : 1.2,
+            opacity: isCellSelected ? 1 : darkBase ? 0.85 : 0.72,
+            dashArray: isCellSelected ? undefined : '4 4',
+            fillColor: statusMeta.color,
+            fillOpacity:
+              status === 'Pendiente'
+                ? isCellSelected
+                  ? 0.2
+                  : 0.01
+                : isCellSelected
+                  ? Math.min(0.55, statusMeta.fillOpacity + 0.14)
+                  : statusMeta.fillOpacity,
+            interactive: !disableSubQuadrantInteraction,
+          }).addTo(gridLayer);
+
+          if (!disableSubQuadrantInteraction) {
+            cellPoly.on('click', (ev: L.LeafletMouseEvent) => {
+              L.DomEvent.stopPropagation(ev);
+              this.ngZone.run(() => {
+                this.subQuadrantSelect.emit({ parcelId: parcel.id, code: cell.code });
+              });
+            });
+          }
+
+          if (isSelected) {
+            L.marker(cell.centroid, {
+              interactive: false,
+              zIndexOffset: isCellSelected ? 450 : 250,
+              icon: L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div class="subquadrant-badge ${isCellSelected ? 'subquadrant-badge--selected' : ''}"><span class="subquadrant-badge__dot" style="background:${statusMeta.color}"></span><span>${cell.code}</span></div>`,
+                iconSize: [0, 0],
+              }),
+            }).addTo(gridLayer);
+          }
+        });
+      }
       gridLayer.addTo(this.map);
     }
 
     const labelPos = this.geometry.getLabelLatLng(parcel.coords);
+    const showMainLabel = !(
+      isSelected &&
+      shouldRenderGrid &&
+      (parcel.gridCols > 1 || parcel.gridRows > 1)
+    );
     const labelMarker = L.marker(labelPos, {
       interactive: false,
+      opacity: showMainLabel ? 1 : 0,
       icon: L.divIcon({
         className: 'custom-div-icon',
         html: `<div class="parcel-label">${this.escapeHtml(parcel.name)}</div>`,
@@ -708,6 +961,363 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     }).addTo(this.map);
 
     this.parcelLayers.set(parcel.id, { polygon, gridLayer, labelMarker });
+  }
+
+  private syncEditGeometryLayer(
+    editingId: string | null,
+    coords: LngLat[],
+    activeVertexIdx: number | null,
+    displayGrid: boolean,
+    darkBase: boolean,
+    parcels: Parcel[]
+  ): void {
+    if (!this.editGroup || !this.editAuxGroup) {
+      return;
+    }
+
+    if (!editingId || coords.length < 3) {
+      this.clearEditLayers();
+      return;
+    }
+
+    const parcel = parcels.find((item) => item.id === editingId);
+    if (!parcel) {
+      this.clearEditLayers();
+      return;
+    }
+
+    if (this.isDraggingEditVertex) {
+      this.updateActiveEditPinClass(activeVertexIdx);
+      return;
+    }
+
+    this.clearEditLayers();
+    this.liveEditCoords = coords.map((pt): LngLat => [pt[0], pt[1]]);
+    const latLngs: LatLngTuple[] = this.liveEditCoords.map((pt) => [pt[1], pt[0]]);
+
+    this.editPolygon = L.polygon(latLngs, {
+      color: parcel.color || MAP_CONFIG.defaultParcelColor,
+      weight: darkBase ? 4 : 3.5,
+      dashArray: '8 5',
+      fillColor: parcel.color || MAP_CONFIG.defaultParcelColor,
+      fillOpacity: darkBase ? 0.3 : 0.22,
+      interactive: false,
+    }).addTo(this.editGroup);
+
+    this.rebuildEditAuxLayers(parcel, displayGrid, darkBase);
+
+    this.liveEditCoords.forEach((coord, idx) => {
+      const isActive = idx === activeVertexIdx;
+      const marker = L.marker([coord[1], coord[0]], {
+        draggable: true,
+        zIndexOffset: isActive ? 920 : 840,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="edit-vertex-pin ${isActive ? 'edit-vertex-pin--active' : ''}">P${idx + 1}</div>`,
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.editGroup!);
+
+      marker.on('click', (ev: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(ev);
+        this.ngZone.run(() => {
+          this.editVertexSelect.emit(idx);
+        });
+      });
+
+      marker.on('contextmenu', (ev: L.LeafletMouseEvent) => {
+        L.DomEvent.preventDefault(ev.originalEvent);
+        L.DomEvent.stopPropagation(ev);
+        this.ngZone.run(() => {
+          this.editVertexRemove.emit(idx);
+        });
+      });
+
+      this.ngZone.runOutsideAngular(() => {
+        marker.on('dragstart', () => {
+          this.isDraggingEditVertex = true;
+          this.ngZone.run(() => {
+            this.editVertexSelect.emit(idx);
+          });
+        });
+
+        marker.on('drag', () => {
+          const ll = marker.getLatLng();
+          this.liveEditCoords[idx] = [ll.lng, ll.lat];
+          this.editPolygon?.setLatLngs(
+            this.liveEditCoords.map((pt): LatLngTuple => [pt[1], pt[0]])
+          );
+          this.rebuildEditAuxLayers(parcel, this.showGrid(), this.isDarkBaseLayer());
+
+          const now = performance.now();
+          if (now - this.lastEditMoveEmitTs >= 40) {
+            this.lastEditMoveEmitTs = now;
+            this.ngZone.run(() => {
+              this.editVertexMove.emit({ index: idx, coord: [ll.lng, ll.lat] });
+            });
+          }
+        });
+
+        marker.on('dragend', () => {
+          const ll = marker.getLatLng();
+          this.liveEditCoords[idx] = [ll.lng, ll.lat];
+          this.isDraggingEditVertex = false;
+          this.ngZone.run(() => {
+            this.editVertexMove.emit({ index: idx, coord: [ll.lng, ll.lat] });
+          });
+        });
+      });
+
+      this.editVertexMarkers.push(marker);
+    });
+  }
+
+  private rebuildEditAuxLayers(parcel: Parcel, displayGrid: boolean, darkBase: boolean): void {
+    if (!this.editAuxGroup) {
+      return;
+    }
+
+    this.editAuxGroup.clearLayers();
+    const coords = this.liveEditCoords;
+    if (coords.length < 3) {
+      return;
+    }
+
+    const crossings = this.geometry.findSelfIntersections(coords);
+    const hasCrossing = crossings.length > 0;
+    const baseColor = parcel.color || MAP_CONFIG.defaultParcelColor;
+    this.editPolygon?.setStyle({
+      color: hasCrossing ? '#EF4444' : baseColor,
+      fillColor: hasCrossing ? '#EF4444' : baseColor,
+      fillOpacity: hasCrossing ? 0.28 : darkBase ? 0.3 : 0.22,
+    });
+
+    if (displayGrid && !hasCrossing) {
+      const lines = this.geometry.buildQuadrantLines(
+        coords,
+        parcel.gridCols || MAP_CONFIG.defaultGridCols,
+        parcel.gridRows || MAP_CONFIG.defaultGridRows
+      );
+      lines.forEach((segment) => {
+        L.polyline(segment, {
+          color: darkBase ? '#E0E7FF' : '#5E5CE6',
+          weight: 1.4,
+          opacity: darkBase ? 0.85 : 0.72,
+          dashArray: '4 4',
+          interactive: false,
+        }).addTo(this.editAuxGroup!);
+      });
+    }
+
+    crossings.forEach((pt) => {
+      L.marker([pt[1], pt[0]], {
+        interactive: false,
+        zIndexOffset: 940,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: '<div class="self-intersection-pin" title="Bordes cruzados">!</div>',
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.editAuxGroup!);
+    });
+
+    for (let i = 0; i < coords.length; i++) {
+      const nextIdx = (i + 1) % coords.length;
+      const a = coords[i];
+      const b = coords[nextIdx];
+      const midLng = (a[0] + b[0]) / 2;
+      const midLat = (a[1] + b[1]) / 2;
+
+      const midMarker = L.marker([midLat, midLng], {
+        zIndexOffset: 760,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: '<div class="edit-midpoint-pin" title="Insertar vértice">+</div>',
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.editAuxGroup);
+
+      midMarker.on('click', (ev: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(ev);
+        this.ngZone.run(() => {
+          this.editVertexInsert.emit({ afterIndex: i, coord: [midLng, midLat] });
+        });
+      });
+    }
+  }
+
+  private updateActiveEditPinClass(activeIdx: number | null): void {
+    this.editVertexMarkers.forEach((marker, idx) => {
+      const pin = marker.getElement()?.querySelector('.edit-vertex-pin');
+      if (pin) {
+        pin.classList.toggle('edit-vertex-pin--active', idx === activeIdx);
+      }
+    });
+  }
+
+  private clearEditLayers(): void {
+    this.editGroup?.clearLayers();
+    this.editAuxGroup?.clearLayers();
+    this.editPolygon = null;
+    this.editVertexMarkers = [];
+    this.liveEditCoords = [];
+    this.isDraggingEditVertex = false;
+  }
+
+  private renderSplitLayers(
+    splittingId: string | null,
+    pieces: SplitPieceDraft[],
+    cutCoords: LngLat[],
+    darkBase: boolean
+  ): void {
+    if (!this.splitGroup) {
+      return;
+    }
+
+    this.splitGroup.clearLayers();
+    if (!splittingId || pieces.length === 0) {
+      return;
+    }
+
+    pieces.forEach((piece) => {
+      const latLngs: LatLngTuple[] = piece.coords.map((pt) => [pt[1], pt[0]]);
+      L.polygon(latLngs, {
+        color: darkBase ? '#FFFFFF' : piece.color,
+        weight: pieces.length >= 2 ? 3 : 3.5,
+        fillColor: piece.color,
+        fillOpacity: darkBase ? 0.34 : 0.25,
+        interactive: false,
+      }).addTo(this.splitGroup!);
+
+      const areaText =
+        piece.areaM2 >= 10000
+          ? `${(piece.areaM2 / 10000).toFixed(2)} ha`
+          : `${piece.areaM2.toFixed(0)} m²`;
+
+      L.marker(piece.centroid, {
+        interactive: false,
+        zIndexOffset: 550,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="split-piece-label"><span style="width:7px;height:7px;border-radius:50%;background:${piece.color};display:inline-block;"></span><span>${piece.label} · ${areaText}</span></div>`,
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.splitGroup!);
+    });
+
+    if (cutCoords.length >= 2) {
+      const cutLatLngs: LatLngTuple[] = cutCoords.map((pt) => [pt[1], pt[0]]);
+      L.polyline(cutLatLngs, {
+        color: '#F59E0B',
+        weight: 3.5,
+        dashArray: '8 5',
+        className: 'draft-line-animated',
+        interactive: false,
+      }).addTo(this.splitGroup);
+    }
+
+    cutCoords.forEach((pt, idx) => {
+      L.marker([pt[1], pt[0]], {
+        interactive: false,
+        zIndexOffset: 860,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="split-cut-pin">C${idx + 1}</div>`,
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.splitGroup!);
+    });
+  }
+
+  private resolveSplitSnapCoord(latlng: L.LatLng): { coord: LngLat; snapped: boolean } {
+    const raw: LngLat = [latlng.lng, latlng.lat];
+    if (!this.map) {
+      return { coord: raw, snapped: false };
+    }
+
+    const pieces = this.splitPieces();
+    if (pieces.length === 0) {
+      return { coord: raw, snapped: false };
+    }
+
+    const nearest = this.geometry.findNearestEdgeSnap(
+      raw,
+      pieces.map((piece) => piece.coords)
+    );
+    if (!nearest) {
+      return { coord: raw, snapped: false };
+    }
+
+    const cursorPt = this.map.latLngToContainerPoint(latlng);
+    const snapPt = this.map.latLngToContainerPoint([nearest.point[1], nearest.point[0]]);
+    if (cursorPt.distanceTo(snapPt) <= 18) {
+      return { coord: nearest.point, snapped: true };
+    }
+
+    return { coord: raw, snapped: false };
+  }
+
+  private updateSplitRubberBand(cursorLatLng: L.LatLng): void {
+    if (!this.splitRubberBandGroup) {
+      return;
+    }
+
+    this.splitRubberBandGroup.clearLayers();
+    if (!this.splittingParcelId()) {
+      return;
+    }
+
+    const resolved = this.resolveSplitSnapCoord(cursorLatLng);
+    const targetLatLng: LatLngTuple = [resolved.coord[1], resolved.coord[0]];
+
+    if (resolved.snapped) {
+      L.marker(targetLatLng, {
+        interactive: false,
+        zIndexOffset: 880,
+        icon: L.divIcon({
+          className: 'custom-div-icon',
+          html: '<div class="split-snap-dot"></div>',
+          iconSize: [0, 0],
+        }),
+      }).addTo(this.splitRubberBandGroup);
+    }
+
+    const cutCoords = this.cutLineCoords();
+    if (cutCoords.length === 0) {
+      return;
+    }
+
+    const lastCut = cutCoords[cutCoords.length - 1];
+    const lastLatLng: LatLngTuple = [lastCut[1], lastCut[0]];
+
+    L.polyline([lastLatLng, targetLatLng], {
+      color: '#F59E0B',
+      weight: 3.5,
+      opacity: 0.95,
+      dashArray: '7 6',
+      className: 'rubber-band-line',
+      interactive: false,
+    }).addTo(this.splitRubberBandGroup);
+
+    const distM = this.geometry.computeSegmentDistanceM(lastCut, resolved.coord);
+    const distText =
+      distM >= 1000
+        ? `${(distM / 1000).toFixed(2)} km`
+        : `${distM < 100 ? distM.toFixed(1) : distM.toFixed(0)} m`;
+    const mid: LatLngTuple = [
+      (lastLatLng[0] + targetLatLng[0]) / 2,
+      (lastLatLng[1] + targetLatLng[1]) / 2,
+    ];
+
+    L.marker(mid, {
+      interactive: false,
+      zIndexOffset: 760,
+      icon: L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div class="cursor-live-pill">Corte · ${distText}</div>`,
+        iconSize: [0, 0],
+      }),
+    }).addTo(this.splitRubberBandGroup);
   }
 
   private removeParcelLayer(id: string): void {
@@ -722,297 +1332,24 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     this.parcelLayers.delete(id);
   }
 
-  private startPerimeterAnimation(parcel: Parcel, revealAfter: boolean): void {
-    if (!this.map) {
-      return;
-    }
-
-    this.clearAnimLayers();
-
-    const { lineGeo, totalKm, latLngs, vertexCumulativeKm } =
-      this.geometry.buildPerimeterLine(parcel.coords);
-
-    if (totalKm <= 0 || latLngs.length < 2) {
-      return;
-    }
-
-    this.hiddenGridParcelId = revealAfter ? parcel.id : null;
-    if (revealAfter) {
-      this.renderParcelOnMap(parcel, parcel.id === this.selectedParcelId(), this.showGrid());
-    }
-
-    this.animState.pendingLayer = L.polyline(latLngs, {
-      color: '#FFC8BC',
-      weight: 6,
-      opacity: 0.85,
-    }).addTo(this.map);
-
-    this.animState.traveledLayer = L.polyline([latLngs[0]], {
-      color: '#FF3B5C',
-      weight: 6,
-      opacity: 1,
-      className: 'route-traveled-glow',
-    }).addTo(this.map);
-
-    this.animState.riderMarker = L.marker(latLngs[0], {
-      zIndexOffset: 1000,
-      icon: L.divIcon({
-        className: 'custom-div-icon',
-        html: `
-          <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-80%);pointer-events:none;">
-            <div id="animBadge" class="eta-badge" style="background:#141326;color:#fff;font-size:10px;font-weight:700;padding:4px 9px;border-radius:12px;white-space:nowrap;margin-bottom:6px;text-align:center;line-height:1.25;">
-              <div id="animBadgeMetric">0% · 0m</div>
-              <div id="animBadgeCoord" style="font-size:9px;color:#C8C5F8;font-weight:600;font-variant-numeric:tabular-nums;">${latLngs[0][0].toFixed(5)}, ${latLngs[0][1].toFixed(5)}</div>
-            </div>
-            <div class="rider-pin" style="width:30px;height:30px;border-radius:50%;background:#FF3B5C;border:2.5px solid #fff;"></div>
-          </div>
-        `,
-        iconSize: [0, 0],
-      }),
-    }).addTo(this.map);
-
-    this.animState.active = true;
-    this.animState.phase = 'perimeter';
-    this.animState.parcelId = parcel.id;
-    this.animState.parcelName = parcel.name;
-    this.animState.parcelColor = parcel.color || MAP_CONFIG.defaultParcelColor;
-    this.animState.revealAfter = revealAfter;
-    this.animState.lineGeo = lineGeo;
-    this.animState.totalKm = totalKm;
-    this.animState.vertexCumulativeKm = vertexCumulativeKm;
-    this.animState.vertexLatLngs = latLngs;
-    this.animState.lastTriggeredVertexIdx = 0;
-    this.animState.progress = 0;
-    this.animState.gridElapsedMs = 0;
-    this.animState.gridSegments = [];
-    this.animState.lastTs = null;
-
-    this.spawnRipple(latLngs[0], 'indigo');
-
-    this.ngZone.runOutsideAngular(() => {
-      this.animState.rafId = requestAnimationFrame((ts) => this.stepAnimation(ts));
-    });
-  }
-
-  private stepAnimation(ts: number): void {
-    if (!this.animState.active) {
-      return;
-    }
-
-    if (this.animState.lastTs === null) {
-      this.animState.lastTs = ts;
-    }
-
-    const dt = Math.min(ts - this.animState.lastTs, 100);
-    this.animState.lastTs = ts;
-    const speed = this.animSpeed() || 1;
-
-    if (this.animState.phase === 'perimeter') {
-      this.stepPerimeterPhase(dt, speed);
-    } else {
-      this.stepGridPhase(dt, speed);
-    }
-
-    if (this.animState.active) {
-      this.animState.rafId = requestAnimationFrame((nextTs) => this.stepAnimation(nextTs));
-    }
-  }
-
-  private stepPerimeterPhase(dt: number, speed: number): void {
-    if (!this.animState.lineGeo || !this.animState.riderMarker) {
-      this.finishAnimation();
-      return;
-    }
-
-    this.animState.progress += (dt * speed) / this.animState.perimeterDurationMs;
-    const progress = Math.min(1, this.animState.progress);
-    const dist = this.animState.totalKm * progress;
-
-    try {
-      const point = this.geometry.getPointAlongPerimeter(this.animState.lineGeo, dist);
-      this.animState.riderMarker.setLatLng(point);
-
-      if (dist > 0.0005 && this.animState.traveledLayer) {
-        const slice = this.geometry.getTraveledSlice(this.animState.lineGeo, dist);
-        this.animState.traveledLayer.setLatLngs(slice);
-      }
-
-      for (
-        let i = this.animState.lastTriggeredVertexIdx + 1;
-        i < this.animState.vertexCumulativeKm.length;
-        i++
-      ) {
-        if (dist >= this.animState.vertexCumulativeKm[i]) {
-          this.animState.lastTriggeredVertexIdx = i;
-          const isFinalClose = i === this.animState.vertexCumulativeKm.length - 1;
-          this.spawnRipple(this.animState.vertexLatLngs[i], isFinalClose ? 'emerald' : 'coral');
-        }
-      }
-
-      const metricEl = document.getElementById('animBadgeMetric');
-      if (metricEl) {
-        metricEl.textContent = `${Math.round(progress * 100)}% · ${(dist * 1000).toFixed(0)}m`;
-      }
-      const coordEl = document.getElementById('animBadgeCoord');
-      if (coordEl) {
-        coordEl.textContent = `${point[0].toFixed(5)}, ${point[1].toFixed(5)}`;
-      }
-    } catch {
-      this.finishAnimation();
-      return;
-    }
-
-    if (progress >= 1) {
-      this.beginGridRevealPhase();
-    }
-  }
-
-  private beginGridRevealPhase(): void {
-    const parcel = this.parcels().find((item) => item.id === this.animState.parcelId);
-    if (!parcel || !this.map || !this.showGrid()) {
-      this.finishAnimation();
-      return;
-    }
-
-    if (this.animState.traveledLayer) {
-      this.map.removeLayer(this.animState.traveledLayer);
-      this.animState.traveledLayer = null;
-    }
-    if (this.animState.pendingLayer) {
-      this.map.removeLayer(this.animState.pendingLayer);
-      this.animState.pendingLayer = null;
-    }
-    if (this.animState.riderMarker) {
-      this.map.removeLayer(this.animState.riderMarker);
-      this.animState.riderMarker = null;
-    }
-
-    const lines = this.geometry.buildQuadrantLines(
-      parcel.coords,
-      parcel.gridCols || MAP_CONFIG.defaultGridCols,
-      parcel.gridRows || MAP_CONFIG.defaultGridRows
-    );
-
-    if (lines.length === 0) {
-      this.finishAnimation();
-      return;
-    }
-
-    const existing = this.parcelLayers.get(parcel.id);
-    existing?.polygon.setStyle({ fillOpacity: 0.24 });
-
-    this.animState.gridAnimLayer = L.layerGroup().addTo(this.map);
-    const staggerMs = Math.min(110, 520 / Math.max(1, lines.length));
-    const singleDurationMs = 420;
-
-    this.animState.gridSegments = lines
-      .filter((seg) => seg.length >= 2)
-      .map((seg, idx) => {
-        const start = seg[0];
-        const end = seg[seg.length - 1];
-        const polyline = L.polyline([start, start], {
-          color: '#5E5CE6',
-          weight: 1.8,
-          opacity: 0.9,
-          dashArray: '4 4',
-          className: 'quadrant-line-glow',
-          interactive: false,
-        }).addTo(this.animState.gridAnimLayer!);
-
-        return {
-          polyline,
-          start,
-          end,
-          startDelay: idx * staggerMs,
-          duration: singleDurationMs,
-        };
-      });
-
-    this.animState.gridElapsedMs = 0;
-    this.animState.gridTotalDurationMs =
-      (this.animState.gridSegments.length - 1) * staggerMs + singleDurationMs + 120;
-    this.animState.phase = 'grid';
-  }
-
-  private stepGridPhase(dt: number, speed: number): void {
-    this.animState.gridElapsedMs += dt * speed;
-    const elapsed = this.animState.gridElapsedMs;
-
-    for (const seg of this.animState.gridSegments) {
-      const raw = (elapsed - seg.startDelay) / seg.duration;
-      const t = Math.max(0, Math.min(1, raw));
-      const eased = 1 - Math.pow(1 - t, 3);
-      const curLat = seg.start[0] + (seg.end[0] - seg.start[0]) * eased;
-      const curLng = seg.start[1] + (seg.end[1] - seg.start[1]) * eased;
-      seg.polyline.setLatLngs([seg.start, [curLat, curLng]]);
-    }
-
-    if (elapsed >= this.animState.gridTotalDurationMs) {
-      this.finishAnimation();
-    }
-  }
-
-  private finishAnimation(): void {
-    const finishedId = this.animState.parcelId;
-    const finishedName = this.animState.parcelName;
-
-    this.hiddenGridParcelId = null;
-    this.clearAnimLayers();
-
-    const parcel = this.parcels().find((item) => item.id === finishedId);
-    if (parcel) {
-      this.renderParcelOnMap(parcel, parcel.id === this.selectedParcelId(), this.showGrid());
-      this.ngZone.run(() => {
-        this.animationFinished.emit(parcel.name || finishedName);
-      });
-    }
-  }
-
-  private clearAnimLayers(): void {
-    if (this.animState.rafId !== null) {
-      cancelAnimationFrame(this.animState.rafId);
-      this.animState.rafId = null;
-    }
-
-    if (this.map) {
-      if (this.animState.traveledLayer) {
-        this.map.removeLayer(this.animState.traveledLayer);
-      }
-      if (this.animState.pendingLayer) {
-        this.map.removeLayer(this.animState.pendingLayer);
-      }
-      if (this.animState.riderMarker) {
-        this.map.removeLayer(this.animState.riderMarker);
-      }
-      if (this.animState.gridAnimLayer) {
-        this.map.removeLayer(this.animState.gridAnimLayer);
-      }
-    }
-
-    this.animState.traveledLayer = null;
-    this.animState.pendingLayer = null;
-    this.animState.riderMarker = null;
-    this.animState.gridAnimLayer = null;
-    this.animState.gridSegments = [];
-    this.animState.lineGeo = null;
-    this.animState.active = false;
-    this.animState.parcelId = null;
-    this.animState.lastTs = null;
-  }
-
   private centerOnAllParcels(): void {
     if (!this.map) {
       return;
     }
 
-    if (this.parcelLayers.size === 0) {
+    const polygons: L.Polygon[] = Array.from(this.parcelLayers.values()).map(
+      (entry) => entry.polygon
+    );
+    if (this.editPolygon) {
+      polygons.push(this.editPolygon);
+    }
+
+    if (polygons.length === 0) {
       this.map.setView(MAP_CONFIG.defaultCenter, MAP_CONFIG.defaultZoom);
       return;
     }
 
-    const group = L.featureGroup(
-      Array.from(this.parcelLayers.values()).map((entry) => entry.polygon)
-    );
+    const group = L.featureGroup(polygons);
     this.fitBoundsResponsive(group.getBounds());
   }
 
@@ -1024,6 +1361,21 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     const entry = this.parcelLayers.get(parcelId);
     if (entry) {
       this.fitBoundsResponsive(entry.polygon.getBounds());
+      return;
+    }
+
+    if (this.editingParcelId() === parcelId && this.editPolygon) {
+      this.fitBoundsResponsive(this.editPolygon.getBounds());
+      return;
+    }
+
+    if (this.splittingParcelId() === parcelId && this.splitPieces().length > 0) {
+      const allCoords = this.splitPieces().flatMap((piece) =>
+        piece.coords.map((pt): LatLngTuple => [pt[1], pt[0]])
+      );
+      if (allCoords.length > 0) {
+        this.fitBoundsResponsive(L.latLngBounds(allCoords));
+      }
     }
   }
 

@@ -15,11 +15,26 @@
       <span>Mira</span>
     </button>
 
+    <button
+      type="button"
+      (click)="markGps.emit()"
+      title="Marcar vértice con mi posición GPS"
+      aria-label="Marcar vértice por GPS"
+      class="dock-btn px-2.5 h-10 rounded-xl text-[11px] font-bold transition flex items-center gap-1 shrink-0"
+      [class.dock-btn--gps-active]="gpsStatus() === 'active'"
+      [class.dock-btn--gps-idle]="gpsStatus() !== 'active'"
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+      </svg>
+      <span>GPS</span>
+    </button>
+
     @if (reticleActive()) {
       <button
         type="button"
         (click)="markCenter.emit()"
-        class="dock-btn flex-1 h-10 px-3 rounded-xl text-xs font-extrabold text-white transition"
+        class="dock-btn flex-1 h-10 px-2.5 rounded-xl text-xs font-extrabold text-white transition truncate"
         [class.dock-btn--snap]="snappingToStart()"
         [class.dock-btn--primary]="!snappingToStart()"
       >
@@ -30,11 +45,11 @@
         type="button"
         [disabled]="!canClose()"
         (click)="closeParcel.emit()"
-        class="dock-btn flex-1 h-10 px-3 rounded-xl text-xs font-extrabold text-white disabled:opacity-40 transition"
+        class="dock-btn flex-1 h-10 px-2.5 rounded-xl text-xs font-extrabold text-white disabled:opacity-40 transition truncate"
         [class.dock-btn--snap]="canClose()"
         [class.dock-btn--indigo]="!canClose()"
       >
-        {{ canClose() ? 'Cerrar (' + vertexCount() + ' ptos)' : 'Tocá mapa · P' + (vertexCount() + 1) }}
+        {{ canClose() ? 'Cerrar (' + vertexCount() + ')' : 'Tocá mapa · P' + (vertexCount() + 1) }}
       </button>
     }
 

@@ -1,4 +1,4 @@
-<header class="panel-header px-5 pt-3 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 shrink-0">
+<header class="panel-header relative px-5 pt-3 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 shrink-0">
   <button
     type="button"
     (click)="toggleSheetRequested.emit()"
@@ -8,22 +8,85 @@
       <h1 class="text-sm font-extrabold text-[#141326] tracking-tight truncate">
         {{ title() }}
       </h1>
-      <span class="mobile-count-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6] shrink-0">
-        {{ parcelCount() }}
-      </span>
     </div>
-    <p class="text-[11px] text-gray-400 truncate">
+    <p class="desktop-subtitle text-[11px] text-gray-400 truncate">
       {{ subtitle() }}
+    </p>
+    <p class="mobile-subtitle text-[11px] text-gray-500 font-medium truncate">
+      @if (activeParcelName(); as name) {
+        {{ name }}
+      } @else if (parcelCount() > 0) {
+        {{ parcelCount() }} {{ parcelCount() === 1 ? 'parcela guardada' : 'parcelas guardadas' }}
+      } @else {
+        Tocá el lápiz para dibujar
+      }
     </p>
   </button>
 
-  <div class="flex items-center gap-1.5 shrink-0">
+  <div class="flex items-center gap-1 shrink-0">
+    <div class="hidden sm:flex items-center rounded-full bg-[#F8F7FC] p-0.5 border border-gray-100">
+      <button
+        type="button"
+        [disabled]="!canUndo()"
+        (click)="undoRequested.emit()"
+        [title]="undoLabel() ? 'Deshacer: ' + undoLabel() + ' (Ctrl+Z)' : 'Deshacer (Ctrl+Z)'"
+        aria-label="Deshacer última acción"
+        class="header-action-btn w-7 h-7 rounded-full text-[#141326] hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="M3 7v6h6"></path>
+          <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        [disabled]="!canRedo()"
+        (click)="redoRequested.emit()"
+        [title]="redoLabel() ? 'Rehacer: ' + redoLabel() + ' (Ctrl+Y)' : 'Rehacer (Ctrl+Y)'"
+        aria-label="Rehacer acción"
+        class="header-action-btn w-7 h-7 rounded-full text-[#141326] hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="M21 7v6h-6"></path>
+          <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      title="Abrir paleta de parcelas guardadas e historial"
+      aria-label="Parcelas guardadas"
+      [attr.aria-pressed]="parcelsPaletteOpen()"
+      (click)="toggleParcelsPalette.emit()"
+      class="header-action-btn px-2.5 h-9 md:h-8 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 transition"
+      [class.bg-[#5E5CE6]]="parcelsPaletteOpen()"
+      [class.text-white]="parcelsPaletteOpen()"
+      [class.bg-[#F5F4FB]]="!parcelsPaletteOpen()"
+      [class.text-[#5E5CE6]]="!parcelsPaletteOpen()"
+      [class.hover:bg-[#ECEAFE]]="!parcelsPaletteOpen()"
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <line x1="8" y1="6" x2="21" y2="6"></line>
+        <line x1="8" y1="12" x2="21" y2="12"></line>
+        <line x1="8" y1="18" x2="21" y2="18"></line>
+        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+      </svg>
+      <span>{{ parcelCount() }}</span>
+      @if (historyCount() > 0) {
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+      }
+    </button>
+
     <button
       type="button"
       title="Centrar vista"
       aria-label="Centrar vista"
       (click)="centerRequested.emit()"
-      class="header-action-btn w-9 h-9 md:w-8 md:h-8 rounded-full bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] flex items-center justify-center transition"
+      class="desktop-only-btn header-action-btn w-9 h-9 md:w-8 md:h-8 rounded-full bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] flex items-center justify-center transition"
     >
       <svg
         width="15"
@@ -38,14 +101,98 @@
       </svg>
     </button>
 
-    <button
-      type="button"
-      title="Exportar JSON"
-      (click)="exportRequested.emit()"
-      class="header-action-btn px-3 h-9 md:px-2.5 md:h-8 rounded-full bg-[#141326] text-white text-[11px] font-semibold hover:bg-[#252340] transition"
-    >
-      JSON
-    </button>
+    <div class="relative">
+      <button
+        type="button"
+        title="Importar o exportar datos GIS"
+        aria-label="Importar o exportar datos"
+        [attr.aria-expanded]="dataMenuOpen()"
+        (click)="toggleDataMenu()"
+        class="header-action-btn px-3 h-9 md:px-2.5 md:h-8 rounded-full bg-[#141326] text-white text-[11px] font-semibold hover:bg-[#252340] inline-flex items-center gap-1 transition"
+      >
+        <span>Datos</span>
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          class="transition-transform"
+          [class.rotate-180]="dataMenuOpen()"
+        >
+          <path d="m6 9 6 6 6-6"></path>
+        </svg>
+      </button>
+
+      @if (dataMenuOpen()) {
+        <div
+          class="data-menu bg-white rounded-2xl panel-shadow border border-gray-100 p-1.5 w-56"
+          role="menu"
+        >
+          <div class="px-2.5 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+            Exportar ({{ parcelCount() }})
+          </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            [disabled]="parcelCount() === 0"
+            (click)="onExport('geojson')"
+            class="menu-item w-full px-2.5 py-2 rounded-xl text-left text-xs font-semibold text-[#141326] hover:bg-[#F5F4FB] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-between gap-2 transition"
+          >
+            <span>GeoJSON (QGIS / GIS)</span>
+            <span class="text-[10px] font-bold text-[#5E5CE6]">.geojson</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            [disabled]="parcelCount() === 0"
+            (click)="onExport('kml')"
+            class="menu-item w-full px-2.5 py-2 rounded-xl text-left text-xs font-semibold text-[#141326] hover:bg-[#F5F4FB] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-between gap-2 transition"
+          >
+            <span>KML (Google Earth)</span>
+            <span class="text-[10px] font-bold text-emerald-600">.kml</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            [disabled]="parcelCount() === 0"
+            (click)="onExport('json')"
+            class="menu-item w-full px-2.5 py-2 rounded-xl text-left text-xs font-semibold text-[#141326] hover:bg-[#F5F4FB] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-between gap-2 transition"
+          >
+            <span>JSON detallado</span>
+            <span class="text-[10px] font-bold text-gray-400">.json</span>
+          </button>
+
+          <div class="my-1.5 border-t border-gray-100"></div>
+
+          <div class="px-2.5 pt-0.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+            Importar
+          </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            (click)="onTriggerImport()"
+            class="menu-item w-full px-2.5 py-2 rounded-xl text-left text-xs font-bold text-[#5E5CE6] hover:bg-[#F5F4FB] flex items-center justify-between gap-2 transition"
+          >
+            <span>Cargar archivo…</span>
+            <span class="text-[10px] font-semibold text-gray-400">JSON/GIS</span>
+          </button>
+        </div>
+      }
+    </div>
+
+    <input
+      #fileInput
+      type="file"
+      accept=".json,.geojson,.kml,application/json,application/geo+json,application/vnd.google-earth.kml+xml"
+      (change)="onFileChange($event)"
+      class="hidden"
+    />
 
     <button
       type="button"

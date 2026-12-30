@@ -1,0 +1,102 @@
+<div
+  class="search-shell"
+  [class.search-shell--compact]="rightDrawerOpen() && !focused()"
+  [class.search-shell--focused]="focused()"
+  [class.search-shell--hidden-mobile]="hiddenOnMobile()"
+>
+  <form
+    (submit)="onSubmit($event)"
+    class="search-box bg-white/95 backdrop-blur-md border border-white/80 rounded-2xl panel-shadow flex items-center gap-1.5 px-3 h-11"
+  >
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.3"
+      class="text-[#5E5CE6] shrink-0"
+    >
+      <circle cx="11" cy="11" r="8"></circle>
+      <path d="m21 21-4.3-4.3"></path>
+    </svg>
+
+    <input
+      type="text"
+      [value]="query()"
+      (input)="onInput($event)"
+      (focus)="onFocus()"
+      placeholder="Buscar calle, barrio o Lat, Lng..."
+      aria-label="Buscar dirección o coordenadas Lat, Lng"
+      class="search-input flex-1 min-w-0 bg-transparent text-xs font-semibold text-[#141326] placeholder:text-gray-400 focus:outline-none"
+    />
+
+    @if (loading()) {
+      <span class="search-spinner shrink-0" aria-hidden="true"></span>
+    }
+
+    @if (query() || searchPin()) {
+      <button
+        type="button"
+        (click)="onClear()"
+        title="Limpiar búsqueda y pin"
+        aria-label="Limpiar búsqueda y quitar pin"
+        class="clear-btn w-6 h-6 rounded-full bg-[#F5F4FB] hover:bg-[#ECEAFE] text-gray-500 hover:text-[#141326] text-xs font-extrabold flex items-center justify-center shrink-0 transition"
+      >
+        ×
+      </button>
+    }
+  </form>
+
+  @if (showDropdown()) {
+    <div
+      class="search-dropdown mt-1.5 bg-white/98 backdrop-blur-md border border-gray-100 rounded-2xl panel-shadow p-1.5 max-h-64 overflow-y-auto custom-scroll"
+      role="listbox"
+    >
+      @if (errorMessage(); as err) {
+        <div class="px-3 py-2 text-[11px] font-semibold text-rose-600">
+          {{ err }}
+        </div>
+      } @else if (loading() && results().length === 0) {
+        <div class="px-3 py-2 text-[11px] font-semibold text-gray-400">
+          Buscando ubicaciones…
+        </div>
+      } @else if (results().length === 0) {
+        <div class="px-3 py-2 text-[11px] font-semibold text-gray-400">
+          Sin coincidencias. Probá con otro nombre o pegá coordenadas (ej. -27.7865, -64.2600).
+        </div>
+      } @else {
+        @for (item of results(); track item.id) {
+          <button
+            type="button"
+            role="option"
+            (click)="selectResult(item)"
+            class="result-item w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5F4FB] flex items-start gap-2 transition"
+          >
+            <span
+              class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+              [class.bg-[#ECEAFE]]="item.isDirectCoord"
+              [class.text-[#5E5CE6]]="item.isDirectCoord"
+              [class.bg-rose-50]="!item.isDirectCoord"
+              [class.text-[#FF3B5C]]="!item.isDirectCoord"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+            </span>
+
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-[#141326] truncate">
+                {{ item.label }}
+              </div>
+              <div class="text-[10px] text-gray-500 truncate">
+                {{ item.subtitle }}
+              </div>
+            </div>
+          </button>
+        }
+      }
+    </div>
+  }
+</div>

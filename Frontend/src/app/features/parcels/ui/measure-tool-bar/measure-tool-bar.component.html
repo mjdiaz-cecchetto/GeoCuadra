@@ -1,0 +1,73 @@
+@if (active()) {
+  <div class="measure-bar bg-white/95 backdrop-blur-md border border-sky-400/50 rounded-2xl panel-shadow p-3 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0 measure-dot"></span>
+        <div class="min-w-0">
+          <div class="text-[11px] font-extrabold text-[#141326] truncate">
+            Medición rápida (Regla)
+          </div>
+          @if (summary().pointsCount === 0) {
+            <div class="text-[10px] font-semibold text-gray-500 truncate">
+              Tocá puntos en el mapa para medir distancia y superficie
+            </div>
+          } @else {
+            <div class="text-[11px] font-extrabold text-sky-700 tabular-nums truncate">
+              {{ summary().totalDistanceM | formatDistance }}
+              @if (summary().areaM2 !== null) {
+                <span class="text-[#5E5CE6]"> · Área {{ summary().areaM2 | formatArea }}</span>
+              }
+              <span class="text-gray-400 font-semibold"> · {{ summary().pointsCount }} ptos</span>
+            </div>
+          }
+        </div>
+      </div>
+
+      <button
+        type="button"
+        (click)="closeMeasure.emit()"
+        aria-label="Cerrar regla de medición"
+        class="bar-btn w-7 h-7 rounded-full bg-[#F8F7FC] hover:bg-[#ECEAFE] text-gray-500 hover:text-[#141326] text-xs font-extrabold flex items-center justify-center shrink-0 transition"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="flex items-center justify-end gap-1.5">
+      <button
+        type="button"
+        [disabled]="summary().pointsCount < 2"
+        (click)="onCopy()"
+        class="bar-btn h-8 px-2.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 disabled:opacity-35 text-[11px] font-bold transition"
+      >
+        Copiar
+      </button>
+
+      <button
+        type="button"
+        [disabled]="summary().pointsCount === 0"
+        (click)="undoPoint.emit()"
+        class="bar-btn h-8 px-2.5 rounded-xl bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] disabled:opacity-35 text-[11px] font-bold transition"
+      >
+        Deshacer
+      </button>
+
+      <button
+        type="button"
+        [disabled]="summary().pointsCount === 0"
+        (click)="clearPoints.emit()"
+        class="bar-btn h-8 px-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-35 text-[11px] font-bold transition"
+      >
+        Limpiar
+      </button>
+
+      <button
+        type="button"
+        (click)="closeMeasure.emit()"
+        class="bar-btn h-8 px-3 rounded-xl bg-[#141326] text-white hover:bg-[#252340] text-[11px] font-bold transition"
+      >
+        Salir
+      </button>
+    </div>
+  </div>
+}

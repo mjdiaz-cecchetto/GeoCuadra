@@ -11,28 +11,62 @@
   }
 
   @media (max-width: 899px) {
-    top: calc(10px + env(safe-area-inset-top, 0px));
+    top: calc(62px + env(safe-area-inset-top, 0px));
     left: 12px;
     right: 12px;
+    display: flex;
+    justify-content: center;
   }
 }
 
 .telemetry-hud {
   pointer-events: auto;
   padding: 10px 14px;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+
+  @media (min-width: 900px) {
+    &--shifted {
+      transform: translateX(-350px);
+    }
+  }
 
   @media (max-width: 899px) {
-    padding: 8px 12px;
+    width: auto;
+    max-width: 100%;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 6px 18px rgba(20, 19, 38, 0.1);
+
+    &--mobile-top {
+      margin-top: -50px;
+      width: 100%;
+      border-radius: 18px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.95);
+    }
+
+    &--mobile-expanded {
+      width: 100%;
+      border-radius: 18px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.97);
+    }
   }
 }
 
-.hud-header {
+.hud-toggle-btn {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 
   @media (min-width: 900px) {
     pointer-events: none;
   }
+}
+
+.gps-stop-btn {
+  touch-action: manipulation;
+  cursor: pointer;
 }
 
 .hud-desktop-title {

@@ -1,0 +1,73 @@
+:host {
+  display: block;
+}
+
+.search-shell {
+  position: fixed;
+  z-index: 990;
+  transition: width 0.22s ease;
+
+  @media (min-width: 900px) {
+    top: 18px;
+    left: 441px;
+    width: min(320px, calc(100vw - 800px));
+    min-width: 220px;
+
+    &--compact {
+      @media (max-width: 1480px) {
+        width: 210px;
+        min-width: 180px;
+      }
+    }
+
+    &--focused {
+      z-index: 1080;
+      width: min(340px, calc(100vw - 480px));
+    }
+  }
+
+  @media (max-width: 899px) {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    z-index: 1010;
+
+    &--hidden-mobile {
+      display: none;
+    }
+
+    .search-box {
+      border-radius: 999px;
+      height: 44px;
+      padding-left: 14px;
+      padding-right: 10px;
+      box-shadow: 0 8px 24px rgba(20, 19, 38, 0.12), 0 1px 4px rgba(20, 19, 38, 0.06);
+    }
+  }
+}
+
+.search-input {
+  min-height: 0 !important;
+  font-size: 13px !important;
+}
+
+.clear-btn,
+.result-item {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes searchSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.search-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #eceafe;
+  border-top-color: #5e5ce6;
+  animation: searchSpin 0.65s linear infinite;
+}

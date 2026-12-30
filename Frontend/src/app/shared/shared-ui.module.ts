@@ -3,6 +3,7 @@ import { FormatAreaPipe } from './pipes/format-area.pipe';
 import { FormatCoordPipe } from './pipes/format-coord.pipe';
 import { FormatDistancePipe } from './pipes/format-distance.pipe';
 import { BottomSheetHandleComponent } from './ui/bottom-sheet-handle/bottom-sheet-handle.component';
+import { ConfirmDialogComponent } from './ui/confirm-dialog/confirm-dialog.component';
 import { MetricCardComponent } from './ui/metric-card/metric-card.component';
 import { SectionCardComponent } from './ui/section-card/section-card.component';
 import { ToastComponent } from './ui/toast/toast.component';
@@ -12,6 +13,7 @@ const SHARED_UI_ELEMENTS = [
   MetricCardComponent,
   SectionCardComponent,
   BottomSheetHandleComponent,
+  ConfirmDialogComponent,
   FormatAreaPipe,
   FormatCoordPipe,
   FormatDistancePipe,

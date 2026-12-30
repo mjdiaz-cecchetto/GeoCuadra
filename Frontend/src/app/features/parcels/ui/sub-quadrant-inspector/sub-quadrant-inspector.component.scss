@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.cell-chip,
+.status-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell-chip {
+  &--selected {
+    background-color: #141326;
+    border-color: #141326;
+    color: #ffffff;
+  }
+
+  &--idle {
+    background-color: #ffffff;
+    border-color: #e5e7eb;
+    color: #141326;
+
+    &:hover:not(:disabled) {
+      border-color: #5e5ce6;
+      background-color: #f5f4fb;
+    }
+  }
+}
+
+.status-btn--idle {
+  background-color: #ffffff;
+  border-color: #e5e7eb;
+  color: #4b5563;
+
+  &:hover:not(:disabled) {
+    background-color: #f8f7fc;
+  }
+}

@@ -16,6 +16,11 @@
   @media (min-width: 900px) {
     right: 18px;
     bottom: 24px;
+    transition: right 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+
+    &--shifted {
+      right: 368px;
+    }
   }
 
   @media (max-width: 899px) {
@@ -28,15 +33,104 @@
     }
 
     &--sheet-half {
-      bottom: calc(49dvh + 12px);
+      bottom: calc(51dvh + 12px);
     }
 
     &--sheet-expanded {
-      bottom: calc(49dvh + 12px);
+      bottom: calc(51dvh + 12px);
       opacity: 0;
       pointer-events: none;
       transform: translateY(10px);
     }
+  }
+}
+
+.palette-btn {
+  &--closed {
+    background-color: rgba(255, 255, 255, 0.95);
+    border-color: rgba(255, 255, 255, 0.8);
+    color: #141326;
+
+    &:hover {
+      background-color: #f5f4fb;
+    }
+  }
+
+  &--open {
+    background-color: #141326;
+    border-color: #141326;
+    color: #ffffff;
+  }
+}
+
+.measure-btn {
+  &--idle {
+    background-color: rgba(255, 255, 255, 0.95);
+    border-color: rgba(255, 255, 255, 0.8);
+    color: #0284c7;
+
+    &:hover {
+      background-color: #f0f9ff;
+    }
+  }
+
+  &--active {
+    background-color: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+  }
+}
+
+.palette-count-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: #5e5ce6;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.gps-btn {
+  color: #141326;
+
+  &:hover {
+    background-color: #f5f4fb;
+  }
+
+  &--locating {
+    color: #2563eb;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25);
+  }
+
+  &--active {
+    background-color: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+
+    &:hover {
+      background-color: #1d4ed8;
+    }
+  }
+
+  &--error {
+    color: #e11d48;
+    background-color: #fff1f2;
+    border-color: #fecdd3;
+  }
+}
+
+.desktop-only-ctrl {
+  @media (max-width: 899px) {
+    display: none !important;
   }
 }
 

@@ -1,0 +1,98 @@
+@if (active()) {
+  <div class="split-bar bg-white/95 backdrop-blur-md border border-amber-400/50 rounded-2xl panel-shadow p-3 space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 split-dot"></span>
+        <div class="min-w-0">
+          <div class="text-[11px] font-extrabold text-[#141326] truncate">
+            Dividir: {{ parcelName() }}
+          </div>
+          <div class="text-[10px] font-semibold text-gray-500 truncate">
+            @if (cutMode() === 'straight') {
+              @if (cutPointsCount() === 0) {
+                Tocá 2 puntos cruzando la parcela para cortar
+              } @else {
+                Marcá el 2° punto para aplicar el corte
+              }
+            } @else {
+              Marcá puntos del corte ({{ cutPointsCount() }}) y tocá Aplicar
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Selector de modo de corte -->
+      <div class="flex items-center gap-1 p-0.5 rounded-xl bg-[#F4F3FA] shrink-0">
+        <button
+          type="button"
+          (click)="cutModeChange.emit('straight')"
+          class="bar-btn px-2 py-1 rounded-lg text-[10px] font-bold transition"
+          [class.mode-btn--active]="cutMode() === 'straight'"
+          [class.mode-btn--idle]="cutMode() !== 'straight'"
+        >
+          Recto
+        </button>
+        <button
+          type="button"
+          (click)="cutModeChange.emit('polyline')"
+          class="bar-btn px-2 py-1 rounded-lg text-[10px] font-bold transition"
+          [class.mode-btn--active]="cutMode() === 'polyline'"
+          [class.mode-btn--idle]="cutMode() !== 'polyline'"
+        >
+          Libre
+        </button>
+      </div>
+    </div>
+
+    <!-- Vista previa de las partes actuales -->
+    @if (pieces().length >= 2) {
+      <div class="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto custom-scroll">
+        @for (piece of pieces(); track piece.id) {
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F8F7FC] border border-gray-200/80 text-[10px] font-bold text-[#141326] tabular-nums">
+            <span class="w-2 h-2 rounded-full shrink-0" [style.background-color]="piece.color"></span>
+            <span>{{ piece.label }} · {{ piece.areaM2 | formatArea }}</span>
+          </span>
+        }
+      </div>
+    }
+
+    <!-- Botones de acción -->
+    <div class="flex flex-wrap items-center justify-end gap-1.5">
+      @if (cutMode() === 'polyline' && cutPointsCount() >= 2) {
+        <button
+          type="button"
+          (click)="applyCut.emit()"
+          class="bar-btn h-9 px-3 rounded-xl bg-[#5E5CE6] hover:bg-[#4c49d6] text-white text-xs font-extrabold transition"
+        >
+          Aplicar corte
+        </button>
+      }
+
+      <button
+        type="button"
+        [disabled]="!canUndo()"
+        (click)="undoStep.emit()"
+        class="bar-btn h-9 px-2.5 rounded-xl bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] disabled:opacity-35 text-xs font-bold transition"
+      >
+        Deshacer
+      </button>
+
+      <button
+        type="button"
+        (click)="cancelSplit.emit()"
+        class="bar-btn h-9 px-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition"
+      >
+        Cancelar
+      </button>
+
+      <button
+        type="button"
+        [disabled]="!canConfirm()"
+        (click)="confirmSplit.emit()"
+        class="bar-btn h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-extrabold transition"
+      >
+        Confirmar ({{ pieces().length }})
+      </button>
+    </div>
+  </div>
+}

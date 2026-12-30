@@ -14,6 +14,10 @@
   height: 100%;
   background-color: #efedf8;
 
+  &--dark-base {
+    background-color: #141722;
+  }
+
   &.drawing-mode {
     cursor: crosshair !important;
   }
@@ -67,5 +71,18 @@
     background: #ff3b5c;
     border: 1.5px solid #fff;
     transform: translate(-50%, -50%);
+  }
+
+  &--dark {
+    .center-reticle__ring {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(20, 19, 38, 0.72);
+    }
+
+    .center-reticle__cross-h,
+    .center-reticle__cross-v {
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 3px rgba(0, 0, 0, 0.65);
+    }
   }
 }

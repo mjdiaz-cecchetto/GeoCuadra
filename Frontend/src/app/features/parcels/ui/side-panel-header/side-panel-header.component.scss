@@ -14,16 +14,39 @@
   }
 }
 
-.mobile-count-badge,
+.mobile-subtitle,
 .mobile-sheet-toggle {
   @media (min-width: 900px) {
     display: none;
   }
 }
 
-.panel-header {
+.desktop-subtitle,
+.desktop-only-btn {
   @media (max-width: 899px) {
-    padding-top: 4px;
-    padding-bottom: 10px;
+    display: none;
   }
+}
+
+.panel-header {
+  z-index: 30;
+
+  @media (max-width: 899px) {
+    padding-top: 2px;
+    padding-bottom: 10px;
+    padding-left: 16px;
+    padding-right: 14px;
+  }
+}
+
+.data-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1100;
+}
+
+.menu-item {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }

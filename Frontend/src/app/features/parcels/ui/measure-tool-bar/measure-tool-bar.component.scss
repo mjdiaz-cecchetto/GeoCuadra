@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+
+.measure-bar {
+  position: fixed;
+  z-index: 980;
+
+  @media (min-width: 900px) {
+    bottom: 78px;
+    left: 441px;
+    max-width: min(440px, calc(100vw - 520px));
+    min-width: 310px;
+  }
+
+  @media (max-width: 899px) {
+    left: 12px;
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.measure-dot {
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.24);
+}
+
+.bar-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

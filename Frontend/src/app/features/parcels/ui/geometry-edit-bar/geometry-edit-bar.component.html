@@ -1,0 +1,52 @@
+@if (active()) {
+  <div class="edit-bar bg-white/95 backdrop-blur-md border border-[#5E5CE6]/30 rounded-2xl panel-shadow p-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#5E5CE6] shrink-0 edit-dot"></span>
+      <div class="min-w-0">
+        <div class="text-[11px] font-extrabold text-[#141326] truncate">
+          Editando: {{ parcelName() }}
+        </div>
+        @if (hasSelfIntersection()) {
+          <div class="text-[10px] font-extrabold text-rose-600 truncate">
+            Bordes cruzados · Corregí antes de guardar
+          </div>
+        } @else {
+          @if (metrics(); as m) {
+            <div class="text-[10px] font-bold text-gray-500 tabular-nums truncate">
+              {{ m.areaM2 | formatArea }} · {{ m.perimeterM | formatDistance }} · {{ m.vertices }} ptos
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+      @if (activeVertexIndex() !== null && canRemoveVertex()) {
+        <button
+          type="button"
+          (click)="onRemoveActive()"
+          class="bar-btn h-9 px-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] font-bold transition"
+        >
+          Quitar P{{ activeVertexIndex()! + 1 }}
+        </button>
+      }
+
+      <button
+        type="button"
+        (click)="discard.emit()"
+        class="bar-btn h-9 px-3 rounded-xl bg-[#F5F4FB] text-[#141326] hover:bg-[#ECEAFE] text-xs font-bold transition"
+      >
+        Descartar
+      </button>
+
+      <button
+        type="button"
+        [disabled]="hasSelfIntersection()"
+        (click)="save.emit()"
+        class="bar-btn h-9 px-3.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-extrabold transition"
+      >
+        Guardar
+      </button>
+    </div>
+  </div>
+}

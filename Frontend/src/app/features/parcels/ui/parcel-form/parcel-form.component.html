@@ -4,6 +4,14 @@
       {{ parcel()?.name ?? 'Ninguna' }}
     </span>
 
+    @if (!hasSelection()) {
+      <div class="bg-white/90 rounded-xl p-4 border border-gray-100 text-center space-y-1">
+        <div class="text-xs font-bold text-[#141326]">Sin parcela seleccionada</div>
+        <p class="text-[11px] text-gray-400 leading-relaxed">
+          Tocá una parcela en el mapa, abrila desde la lista o dibujá una nueva para ver sus datos.
+        </p>
+      </div>
+    } @else {
     <div class="space-y-2.5">
       <div>
         <label for="pName" class="block text-[11px] font-semibold text-gray-600 mb-1">
@@ -92,84 +100,212 @@
         ></app-metric-card>
       </div>
 
-      <!-- Información detallada de Latitud y Longitud de la parcela -->
-      @if (geoSummary(); as geo) {
-        <div class="bg-white rounded-xl p-2.5 border border-gray-100 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                Centroide (Lat / Lng)
+      <!-- Modo edición de vértices y división libre -->
+      @if (hasSelection()) {
+        @if (parcel()?.origin; as origin) {
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200/80">
+            <div class="min-w-0">
+              <div class="text-[9px] font-extrabold uppercase tracking-wider text-amber-700">
+                Origen (Parte {{ origin.partNumber }}/{{ origin.totalParts }})
               </div>
-              <div class="text-[11px] font-extrabold text-[#141326] tabular-nums">
-                {{ geo.centroid[0] | formatCoord: 6 : false }},
-                {{ geo.centroid[1] | formatCoord: 6 : false }}
+              <div class="text-[11px] font-bold text-[#141326] truncate">
+                {{ origin.parentName }}
               </div>
             </div>
+            <button
+              type="button"
+              (click)="openOriginHistory.emit(origin.parentParcelId)"
+              class="px-2 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 text-[10px] font-bold shrink-0 transition"
+            >
+              Historial
+            </button>
+          </div>
+        }
+
+        @if (!isEditingGeometry() && !isSplittingParcel()) {
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              (click)="startGeometryEdit.emit()"
+              class="py-2 px-2.5 rounded-xl bg-white border border-[#5E5CE6]/35 text-[#5E5CE6] hover:bg-[#ECEAFE] text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+              <span>Editar vértices</span>
+            </button>
 
             <button
               type="button"
-              (click)="onCopyCentroid()"
-              class="px-2 py-1 rounded-lg bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] text-[10px] font-bold transition shrink-0"
+              (click)="startParcelSplit.emit()"
+              class="py-2 px-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-[11px] font-bold transition flex items-center justify-center gap-1.5"
             >
-              Copiar
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="6" cy="6" r="3"></circle>
+                <circle cx="6" cy="18" r="3"></circle>
+                <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+                <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+                <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+              </svg>
+              <span>Dividir parcela</span>
             </button>
           </div>
-
-          <div class="grid grid-cols-2 gap-1.5 text-[10px] tabular-nums">
-            <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
-              <span class="font-bold text-gray-400">N:</span>
-              <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.north | formatCoord: 5 }}</span>
-            </div>
-            <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
-              <span class="font-bold text-gray-400">S:</span>
-              <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.south | formatCoord: 5 }}</span>
-            </div>
-            <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
-              <span class="font-bold text-gray-400">E:</span>
-              <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.east | formatCoord: 5 }}</span>
-            </div>
-            <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
-              <span class="font-bold text-gray-400">O:</span>
-              <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.west | formatCoord: 5 }}</span>
-            </div>
-          </div>
-
-          <div class="pt-1 border-t border-gray-100">
-            <button
-              type="button"
-              (click)="toggleVerticesTable()"
-              class="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#5E5CE6]"
-            >
-              <span>Vértices y lados ({{ geo.vertices.length }})</span>
-              <span>{{ showVerticesTable() ? 'Ocultar' : 'Mostrar' }}</span>
-            </button>
-
-            @if (showVerticesTable()) {
-              <div class="mt-1.5 space-y-1 max-h-36 overflow-y-auto custom-scroll pr-0.5">
-                @for (v of geo.vertices; track v.index) {
-                  <button
-                    type="button"
-                    (click)="onCopyVertex(v)"
-                    title="Clic para copiar coordenadas del vértice"
-                    class="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-[#F8F7FC] hover:bg-[#ECEAFE] text-left transition"
-                  >
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="text-[10px] font-extrabold text-[#5E5CE6] shrink-0">
-                        {{ v.label }}
-                      </span>
-                      <span class="text-[10px] font-semibold text-[#141326] tabular-nums truncate">
-                        {{ v.lat | formatCoord: 5 : false }}, {{ v.lng | formatCoord: 5 : false }}
-                      </span>
-                    </div>
-
-                    <span class="text-[9px] font-bold text-gray-500 shrink-0 tabular-nums">
-                      {{ v.segmentToLabel }}: {{ v.segmentMeters | formatDistance }}
-                    </span>
-                  </button>
-                }
+        } @else if (isEditingGeometry()) {
+          <div class="bg-[#EEF2FF] border border-[#5E5CE6]/40 rounded-xl p-2.5 space-y-2">
+            @if (editingHasSelfIntersection()) {
+              <div class="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
+                Bordes cruzados detectados: mové los vértices para eliminar la auto-intersección antes de guardar.
+              </div>
+            } @else {
+              <div class="text-[11px] font-bold text-[#3730A3] leading-snug">
+                Edición activa: arrastrá P1..Pn en el mapa, tocá <strong>+</strong> en un lado para agregar vértices o clic derecho / <strong>×</strong> para quitar.
               </div>
             }
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                [disabled]="editingHasSelfIntersection()"
+                (click)="saveGeometryEdit.emit()"
+                class="py-1.5 px-2.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              >
+                Guardar cambios
+              </button>
+              <button
+                type="button"
+                (click)="discardGeometryEdit.emit()"
+                class="py-1.5 px-2.5 rounded-lg bg-white text-[#141326] border border-gray-200 text-xs font-bold hover:bg-gray-50 transition"
+              >
+                Descartar
+              </button>
+            </div>
           </div>
+        } @else {
+          <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-[11px] font-bold text-amber-900">
+            División libre activa: trazá uno o más cortes en el mapa y confirmá desde la barra flotante.
+          </div>
+        }
+      }
+
+      <!-- Información detallada de Latitud y Longitud de la parcela (colapsable en móvil) -->
+      @if (geoSummary(); as geo) {
+        <div class="bg-white rounded-xl p-2.5 border border-gray-100 space-y-2">
+          <button
+            type="button"
+            (click)="toggleGeoDetails()"
+            class="w-full flex items-center justify-between gap-2 text-left"
+          >
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                Coordenadas y vértices ({{ geo.vertices.length }})
+              </div>
+              <div class="text-[11px] font-extrabold text-[#141326] tabular-nums truncate">
+                {{ geo.centroid[0] | formatCoord: 5 : false }},
+                {{ geo.centroid[1] | formatCoord: 5 : false }}
+              </div>
+            </div>
+
+            <span class="text-[10px] font-bold text-[#5E5CE6] shrink-0">
+              {{ showGeoDetails() ? 'Ocultar' : 'Detalles' }}
+            </span>
+          </button>
+
+          @if (showGeoDetails()) {
+            <div class="space-y-2 pt-1.5 border-t border-gray-100">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[10px] font-semibold text-gray-500 tabular-nums">
+                  Centroide: {{ geo.centroid[0] | formatCoord: 6 : false }}, {{ geo.centroid[1] | formatCoord: 6 : false }}
+                </div>
+
+                <button
+                  type="button"
+                  (click)="onCopyCentroid()"
+                  class="px-2 py-1 rounded-lg bg-[#F5F4FB] text-[#5E5CE6] hover:bg-[#ECEAFE] text-[10px] font-bold transition shrink-0"
+                >
+                  Copiar
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5 text-[10px] tabular-nums">
+                <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
+                  <span class="font-bold text-gray-400">N:</span>
+                  <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.north | formatCoord: 5 }}</span>
+                </div>
+                <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
+                  <span class="font-bold text-gray-400">S:</span>
+                  <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.south | formatCoord: 5 }}</span>
+                </div>
+                <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
+                  <span class="font-bold text-gray-400">E:</span>
+                  <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.east | formatCoord: 5 }}</span>
+                </div>
+                <div class="bg-[#F8F7FC] rounded-lg px-2 py-1">
+                  <span class="font-bold text-gray-400">O:</span>
+                  <span class="font-semibold text-[#141326] ml-1">{{ geo.bounds.west | formatCoord: 5 }}</span>
+                </div>
+              </div>
+
+              <div class="pt-1 border-t border-gray-100">
+                <button
+                  type="button"
+                  (click)="toggleVerticesTable()"
+                  class="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#5E5CE6]"
+                >
+                  <span>Vértices y lados ({{ geo.vertices.length }})</span>
+                  <span>{{ showVerticesTable() ? 'Ocultar' : 'Mostrar' }}</span>
+                </button>
+
+                @if (showVerticesTable()) {
+                  <div class="mt-1.5 space-y-1 max-h-36 overflow-y-auto custom-scroll pr-0.5">
+                    @for (v of geo.vertices; track v.index) {
+                      <div
+                        class="flex items-center gap-1 rounded-lg transition"
+                        [class.bg-[#ECEAFE]]="isEditingGeometry() && activeEditVertexIndex() === v.index"
+                        [class.bg-[#F8F7FC]]="!(isEditingGeometry() && activeEditVertexIndex() === v.index)"
+                      >
+                        <button
+                          type="button"
+                          (click)="onCopyVertex(v)"
+                          [title]="isEditingGeometry() ? 'Seleccionar vértice en el mapa' : 'Clic para copiar coordenadas del vértice'"
+                          class="flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-[#ECEAFE] text-left transition"
+                        >
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            <span
+                              class="text-[10px] font-extrabold shrink-0"
+                              [class.text-[#FF3B5C]]="isEditingGeometry() && activeEditVertexIndex() === v.index"
+                              [class.text-[#5E5CE6]]="!(isEditingGeometry() && activeEditVertexIndex() === v.index)"
+                            >
+                              {{ v.label }}
+                            </span>
+                            <span class="text-[10px] font-semibold text-[#141326] tabular-nums truncate">
+                              {{ v.lat | formatCoord: 5 : false }}, {{ v.lng | formatCoord: 5 : false }}
+                            </span>
+                          </div>
+
+                          <span class="text-[9px] font-bold text-gray-500 shrink-0 tabular-nums">
+                            {{ v.segmentToLabel }}: {{ v.segmentMeters | formatDistance }}
+                          </span>
+                        </button>
+
+                        @if (isEditingGeometry()) {
+                          <button
+                            type="button"
+                            [disabled]="!canRemoveEditingVertex()"
+                            (click)="onRemoveVertex($event, v.index)"
+                            [attr.aria-label]="'Eliminar vértice ' + v.label"
+                            title="Eliminar vértice"
+                            class="w-6 h-6 mr-1 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-extrabold flex items-center justify-center shrink-0 transition"
+                          >
+                            ×
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
         </div>
       }
 
@@ -185,6 +321,16 @@
         <button
           type="button"
           [disabled]="!hasSelection()"
+          (click)="openReport.emit()"
+          title="Abrir ficha técnica imprimible / PDF"
+          class="px-3 py-2 rounded-xl bg-[#141326] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#252340] transition"
+        >
+          Ficha PDF
+        </button>
+
+        <button
+          type="button"
+          [disabled]="!hasSelection()"
           (click)="deleteParcel.emit()"
           class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-rose-100 transition"
         >
@@ -192,5 +338,6 @@
         </button>
       </div>
     </div>
+    }
   </app-section-card>
 </form>

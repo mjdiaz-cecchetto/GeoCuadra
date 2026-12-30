@@ -16,11 +16,12 @@ export class StorageService {
     }
   }
 
-  setItem<T>(key: string, value: T): void {
+  setItem<T>(key: string, value: T): boolean {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      return true;
     } catch {
-      // Silenciamos fallos por cuota o modo privado
+      return false;
     }
   }
 

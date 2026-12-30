@@ -1,14 +1,16 @@
 <div
   class="telemetry-hud bg-white/95 backdrop-blur-md border border-white/80 rounded-2xl panel-shadow text-[#141326]"
   [class.telemetry-hud--mobile-expanded]="mobileExpanded()"
+  [class.telemetry-hud--mobile-top]="searchHiddenOnMobile()"
+  [class.telemetry-hud--shifted]="rightDrawerOpen()"
 >
   <!-- Barra superior compacta (en móvil permite expandir/colapsar detalles) -->
-  <button
-    type="button"
-    (click)="toggleMobileExpanded()"
-    class="hud-header w-full flex items-center justify-between gap-2 text-left"
-  >
-    <div class="flex items-center gap-2 min-w-0">
+  <div class="hud-header w-full flex items-center justify-between gap-2">
+    <button
+      type="button"
+      (click)="toggleMobileExpanded()"
+      class="hud-toggle-btn flex-1 flex items-center gap-2 min-w-0 text-left"
+    >
       <span
         class="w-2 h-2 rounded-full shrink-0"
         [class.hud-dot--snap]="telemetry().snappingToStart"
@@ -32,19 +34,49 @@
         {{ telemetry().cursorLat | formatCoord: 5 : false }},
         {{ telemetry().cursorLng | formatCoord: 5 : false }}
       </span>
-    </div>
+    </button>
 
     <div class="flex items-center gap-1.5 shrink-0">
-      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6]">
-        Z{{ mapZoom() }}
-      </span>
-      <span class="hud-mobile-chevron text-gray-400 transition-transform" [class.rotate-180]="mobileExpanded()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-          <path d="m6 9 6 6 6-6"></path>
-        </svg>
-      </span>
+      @if (isGpsTracking()) {
+        <span
+          class="gps-hud-chip inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 tabular-nums"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+          @if (gpsPosition(); as pos) {
+            <span>GPS ±{{ pos.accuracy.toFixed(0) }}m</span>
+          } @else {
+            <span>GPS…</span>
+          }
+          <button
+            type="button"
+            (click)="onStopGps($event)"
+            title="Detener seguimiento GPS"
+            aria-label="Detener seguimiento GPS"
+            class="gps-stop-btn ml-0.5 text-blue-500 hover:text-blue-900 font-extrabold leading-none"
+          >
+            ×
+          </button>
+        </span>
+      }
+
+      <button
+        type="button"
+        (click)="toggleMobileExpanded()"
+        class="hud-toggle-btn flex items-center gap-1 shrink-0"
+        [attr.aria-expanded]="mobileExpanded()"
+        aria-label="Expandir o colapsar telemetría"
+      >
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6]">
+          Z{{ mapZoom() }}
+        </span>
+        <span class="hud-mobile-chevron text-gray-400 transition-transform" [class.rotate-180]="mobileExpanded()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </span>
+      </button>
     </div>
-  </button>
+  </div>
 
   <!-- Cinta compacta móvil mientras dibuja (no ocupa espacio vertical excesivo) -->
   @if (isDrawing() && !mobileExpanded()) {

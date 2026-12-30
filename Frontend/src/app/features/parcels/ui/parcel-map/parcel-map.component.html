@@ -1,11 +1,17 @@
 <div
   #mapContainer
   class="parcel-map"
-  [class.drawing-mode]="isDrawing()"
+  [class.drawing-mode]="isDrawing() || splittingParcelId() !== null || isMeasuring()"
+  [class.parcel-map--streets]="baseLayer() === 'streets'"
+  [class.parcel-map--dark-base]="isDarkBaseLayer()"
 ></div>
 
 @if (isDrawing() && showCenterReticle()) {
-  <div class="center-reticle" aria-hidden="true">
+  <div
+    class="center-reticle"
+    [class.center-reticle--dark]="isDarkBaseLayer()"
+    aria-hidden="true"
+  >
     <span class="center-reticle__ring"></span>
     <span class="center-reticle__cross-h"></span>
     <span class="center-reticle__cross-v"></span>

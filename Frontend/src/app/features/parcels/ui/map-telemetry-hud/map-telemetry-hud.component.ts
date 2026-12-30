@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { GeolocationStatus, GpsPosition } from '@core/services/geolocation.service';
 import { SharedUiModule } from '@shared/index';
 import { LiveDraftTelemetry } from '../../models/parcel.model';
 
@@ -15,11 +16,24 @@ export class MapTelemetryHudComponent {
   readonly vertexCount = input<number>(0);
   readonly mapZoom = input<number>(15);
   readonly telemetry = input.required<LiveDraftTelemetry>();
+  readonly gpsPosition = input<GpsPosition | null>(null);
+  readonly gpsStatus = input<GeolocationStatus>('idle');
+  readonly rightDrawerOpen = input<boolean>(false);
+  readonly searchHiddenOnMobile = input<boolean>(false);
+
+  readonly stopGps = output<void>();
 
   readonly mobileExpanded = signal<boolean>(false);
 
+  readonly isGpsTracking = computed(
+    () => this.gpsStatus() === 'locating' || this.gpsStatus() === 'active'
+  );
+
   readonly statusHint = computed(() => {
     const count = this.vertexCount();
+    if (this.telemetry().hasSelfIntersection) {
+      return 'Bordes cruzados · Reubicá el punto para evitar auto-intersección';
+    }
     if (this.telemetry().snappingToStart) {
       return 'Snap en P1 · Hacé clic para cerrar el cuadrante';
     }
@@ -47,5 +61,10 @@ export class MapTelemetryHudComponent {
 
   toggleMobileExpanded(): void {
     this.mobileExpanded.update((value) => !value);
+  }
+
+  onStopGps(event: MouseEvent): void {
+    event.stopPropagation();
+    this.stopGps.emit();
   }
 }

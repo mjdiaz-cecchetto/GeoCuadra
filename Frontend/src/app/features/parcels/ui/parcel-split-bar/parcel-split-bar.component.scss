@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+.split-bar {
+  position: fixed;
+  z-index: 980;
+
+  @media (min-width: 900px) {
+    bottom: 78px;
+    left: 441px;
+    max-width: min(460px, calc(100vw - 520px));
+    min-width: 320px;
+  }
+
+  @media (max-width: 899px) {
+    left: 12px;
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.split-dot {
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+}
+
+.bar-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mode-btn {
+  &--active {
+    background-color: #141326;
+    color: #ffffff;
+  }
+
+  &--idle {
+    color: #6b7280;
+  }
+}

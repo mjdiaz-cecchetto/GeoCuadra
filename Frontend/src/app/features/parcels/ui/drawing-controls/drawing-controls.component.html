@@ -73,6 +73,33 @@
         }
       </div>
 
+      @if (telemetry()?.hasSelfIntersection) {
+        <div class="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
+          Bordes cruzados detectados: corregí o deshacé el último vértice antes de cerrar.
+        </div>
+      }
+
+      @if (isDrawing()) {
+        <button
+          type="button"
+          (click)="markGpsVertex.emit()"
+          class="w-full py-2 px-3 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-blue-200/80 text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+          </svg>
+          <span>
+            @if (gpsStatus() === 'locating') {
+              Obteniendo señal GPS...
+            } @else if (gpsStatus() === 'active' && gpsAccuracy() !== null) {
+              Marcar P{{ vertexCount() + 1 }} por GPS (±{{ gpsAccuracy()!.toFixed(0) }} m)
+            } @else {
+              Marcar P{{ vertexCount() + 1 }} por GPS
+            }
+          </span>
+        </button>
+      }
+
       @if (vertexCount() >= 1 && telemetry()) {
         <div class="grid grid-cols-2 gap-2">
           <div class="bg-white rounded-xl px-2.5 py-1.5 border border-gray-100">
