@@ -11,6 +11,7 @@ import {
 import { SharedUiModule } from '@shared/index';
 import {
   PARCEL_USE_OPTIONS,
+  Parcel,
   ParcelHistoryRecord,
   ParcelListItem,
   ParcelUse,
@@ -35,7 +36,9 @@ export class SavedParcelsDrawerComponent {
   readonly highlightedHistoryId = input<string | null>(null);
 
   readonly closeDrawer = output<void>();
+  readonly tabChange = output<SavedParcelsTab>();
   readonly selectParcel = output<string>();
+  readonly returnToOverview = output<void>();
   readonly splitParcel = output<string>();
   readonly openReport = output<string>();
   readonly toggleHistoryOverlay = output<string>();
@@ -73,6 +76,10 @@ export class SavedParcelsDrawerComponent {
         item.parcel.name,
         item.parcel.owner,
         item.parcel.use,
+        item.parcel.country ?? '',
+        item.parcel.province ?? '',
+        item.parcel.city ?? '',
+        item.parcel.address ?? '',
         item.parcel.notes,
         item.parcel.origin?.parentName ?? '',
       ]
@@ -94,6 +101,7 @@ export class SavedParcelsDrawerComponent {
 
   setTab(tab: SavedParcelsTab): void {
     this.activeTab.set(tab);
+    this.tabChange.emit(tab);
   }
 
   onSearchInput(event: Event): void {
@@ -122,6 +130,7 @@ export class SavedParcelsDrawerComponent {
   onOpenOriginHistory(event: MouseEvent, parentId: string): void {
     event.stopPropagation();
     this.activeTab.set('history');
+    this.tabChange.emit('history');
     const match = this.history().find((rec) => rec.originalParcel.id === parentId);
     if (match && this.highlightedHistoryId() !== match.id) {
       this.toggleHistoryOverlay.emit(match.id);
@@ -130,6 +139,12 @@ export class SavedParcelsDrawerComponent {
 
   isChildActive(childId: string): boolean {
     return this.activeParcelIds().has(childId);
+  }
+
+  formatLocation(parcel: Parcel): string {
+    return [parcel.city, parcel.province, parcel.country]
+      .filter((v): v is string => !!v?.trim())
+      .join(', ');
   }
 
   formatSplitDate(iso: string): string {

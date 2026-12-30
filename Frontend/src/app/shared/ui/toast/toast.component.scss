@@ -21,7 +21,7 @@
   top: calc(16px + env(safe-area-inset-top, 0px));
 
   @media (max-width: 899px) {
-    top: calc(64px + env(safe-area-inset-top, 0px));
+    top: calc(52px + env(safe-area-inset-top, 0px));
   }
 }
 

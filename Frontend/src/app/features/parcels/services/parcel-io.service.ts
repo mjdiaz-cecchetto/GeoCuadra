@@ -49,6 +49,10 @@ export class ParcelIoService {
             owner: parcel.owner,
             use: parcel.use,
             color: parcel.color,
+            country: parcel.country ?? '',
+            province: parcel.province ?? '',
+            city: parcel.city ?? '',
+            address: parcel.address ?? '',
             notes: parcel.notes,
             gridCols: parcel.gridCols,
             gridRows: parcel.gridRows,
@@ -94,9 +98,15 @@ export class ParcelIoService {
             ? JSON.stringify(parcel.subQuadrants)
             : '';
 
+        const locationText = [parcel.city, parcel.province, parcel.country]
+          .filter(Boolean)
+          .join(', ');
+
         const descriptionParts = [
           `Uso: ${parcel.use}`,
           parcel.owner ? `Titular: ${parcel.owner}` : null,
+          locationText ? `Ubicación: ${locationText}` : null,
+          parcel.address ? `Dirección: ${parcel.address}` : null,
           `Área: ${metrics.areaM2 >= 10000 ? `${(metrics.areaM2 / 10000).toFixed(2)} ha` : `${metrics.areaM2.toFixed(0)} m²`}`,
           `Perímetro: ${metrics.perimeterM.toFixed(0)} m`,
           `Cuadrante: ${parcel.gridCols}x${parcel.gridRows}`,
@@ -120,6 +130,10 @@ export class ParcelIoService {
         <Data name="owner"><value>${this.escapeXml(parcel.owner)}</value></Data>
         <Data name="use"><value>${this.escapeXml(parcel.use)}</value></Data>
         <Data name="color"><value>${this.escapeXml(colorHex)}</value></Data>
+        ${parcel.country ? `<Data name="country"><value>${this.escapeXml(parcel.country)}</value></Data>` : ''}
+        ${parcel.province ? `<Data name="province"><value>${this.escapeXml(parcel.province)}</value></Data>` : ''}
+        ${parcel.city ? `<Data name="city"><value>${this.escapeXml(parcel.city)}</value></Data>` : ''}
+        ${parcel.address ? `<Data name="address"><value>${this.escapeXml(parcel.address)}</value></Data>` : ''}
         <Data name="notes"><value>${this.escapeXml(parcel.notes)}</value></Data>
         <Data name="gridCols"><value>${parcel.gridCols}</value></Data>
         <Data name="gridRows"><value>${parcel.gridRows}</value></Data>
@@ -515,6 +529,10 @@ ${placemarks}
       this.readString(props, ['name', 'nombre', 'title', 'Name']) ||
       `Parcela #${fallbackIndex}`;
     const owner = this.readString(props, ['owner', 'titular', 'responsable']);
+    const country = this.readString(props, ['country', 'pais', 'país']);
+    const province = this.readString(props, ['province', 'provincia', 'state']);
+    const city = this.readString(props, ['city', 'ciudad', 'localidad']);
+    const address = this.readString(props, ['address', 'direccion', 'dirección', 'barrio']);
     const notes = this.readString(props, ['notes', 'notas', 'observaciones', 'description']);
     const color = this.sanitizeColor(props['color']);
     const gridCols = this.clampGrid(Number(props['gridCols']));
@@ -529,6 +547,10 @@ ${placemarks}
       owner,
       use,
       color,
+      ...(country ? { country } : {}),
+      ...(province ? { province } : {}),
+      ...(city ? { city } : {}),
+      ...(address ? { address } : {}),
       notes,
       gridCols,
       gridRows,

@@ -8,10 +8,31 @@
 
 .mobile-draw-dock {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-  z-index: 980;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 1010;
+}
+
+.dock-status {
+  &--idle {
+    background: #f5f4fb;
+    color: #3730a3;
+  }
+
+  &--snap {
+    background: #ecfdf5;
+    color: #047857;
+  }
+
+  &--error {
+    background: #fff1f2;
+    color: #be123c;
+  }
+}
+
+.dock-close-pop {
+  animation: uiPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dock-btn {

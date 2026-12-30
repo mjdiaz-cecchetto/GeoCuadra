@@ -5,6 +5,11 @@
 .report-backdrop {
   background: rgba(20, 19, 38, 0.52);
   backdrop-filter: blur(4px);
+  animation: uiBackdropFade 0.18s ease-out both;
+
+  .parcel-report-printable {
+    animation: uiModalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 .tabular-nums {

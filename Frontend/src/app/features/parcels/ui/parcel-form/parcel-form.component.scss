@@ -5,3 +5,23 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+.notes-textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+@keyframes locSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loc-spinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.8px solid #dcd9f8;
+  border-top-color: #5e5ce6;
+  animation: locSpin 0.65s linear infinite;
+}

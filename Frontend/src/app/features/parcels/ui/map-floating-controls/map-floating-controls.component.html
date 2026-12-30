@@ -60,11 +60,11 @@
     [attr.aria-label]="isMeasuring() ? 'Cerrar regla de medición' : 'Medir distancia o área'"
     [attr.aria-pressed]="isMeasuring()"
     (click)="toggleMeasure.emit()"
-    class="ctrl-btn measure-btn w-11 h-11 rounded-full md:rounded-2xl backdrop-blur-md panel-shadow border flex items-center justify-center transition"
+    class="ctrl-btn tap-scale measure-btn w-10 h-10 md:w-11 md:h-11 rounded-full md:rounded-2xl backdrop-blur-md panel-shadow border flex items-center justify-center transition"
     [class.measure-btn--active]="isMeasuring()"
     [class.measure-btn--idle]="!isMeasuring()"
   >
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
       <path d="M21.3 8.7 8.7 21.3c-1 1-2.5 1-3.4 0l-2.6-2.6c-1-1-1-2.5 0-3.4L15.3 2.7c1-1 2.5-1 3.4 0l2.6 2.6c1 1 1 2.5 0 3.4Z"></path>
       <path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2M4.5 13.5l2 2"></path>
     </svg>
@@ -75,12 +75,12 @@
     title="Mi ubicación GPS"
     aria-label="Mi ubicación GPS"
     (click)="locateMe.emit()"
-    class="ctrl-btn gps-btn w-11 h-11 rounded-full md:rounded-2xl bg-white/95 backdrop-blur-md panel-shadow border border-white/80 flex items-center justify-center transition"
+    class="ctrl-btn tap-scale gps-btn w-10 h-10 md:w-11 md:h-11 rounded-full md:rounded-2xl bg-white/92 backdrop-blur-md panel-shadow border border-white/80 flex items-center justify-center transition"
     [class.gps-btn--locating]="gpsStatus() === 'locating'"
     [class.gps-btn--active]="gpsStatus() === 'active'"
     [class.gps-btn--error]="gpsStatus() === 'denied' || gpsStatus() === 'unavailable' || gpsStatus() === 'error'"
   >
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
       <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
     </svg>
   </button>
@@ -90,7 +90,7 @@
     title="Centrar vista en parcelas"
     aria-label="Centrar vista en parcelas"
     (click)="centerMap.emit()"
-    class="desktop-only-ctrl ctrl-btn w-11 h-11 rounded-2xl bg-white/95 backdrop-blur-md panel-shadow border border-white/80 flex items-center justify-center text-[#5E5CE6] hover:bg-[#F5F4FB] active:bg-[#ECEAFE] transition"
+    class="desktop-only-ctrl ctrl-btn tap-scale w-11 h-11 rounded-2xl bg-white/95 backdrop-blur-md panel-shadow border border-white/80 flex items-center justify-center text-[#5E5CE6] hover:bg-[#F5F4FB] active:bg-[#ECEAFE] transition"
   >
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
       <circle cx="12" cy="12" r="3"></circle>
@@ -104,10 +104,10 @@
     [title]="isDrawing() ? 'Salir de dibujo' : 'Dibujar parcela'"
     [attr.aria-label]="isDrawing() ? 'Salir de modo dibujo' : 'Dibujar parcela'"
     (click)="toggleDraw.emit()"
-    class="mobile-draw-fab ctrl-btn w-12 h-12 rounded-full panel-shadow flex items-center justify-center text-white transition"
+    class="mobile-draw-fab ctrl-btn tap-scale w-11 h-11 rounded-full panel-shadow flex items-center justify-center text-white transition"
     [class.mobile-draw-fab--active]="isDrawing()"
   >
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
       <path d="M12 20h9"></path>
       <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
     </svg>

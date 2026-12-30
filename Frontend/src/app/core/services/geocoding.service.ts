@@ -9,22 +9,37 @@ export interface GeocodingResult {
   isDirectCoord?: boolean;
 }
 
+export interface ReverseGeocodeAddress {
+  country: string;
+  province: string;
+  city: string;
+  address: string;
+}
+
+export interface NominatimAddress {
+  road?: string;
+  house_number?: string;
+  suburb?: string;
+  neighbourhood?: string;
+  quarter?: string;
+  city?: string;
+  town?: string;
+  village?: string;
+  municipality?: string;
+  county?: string;
+  state?: string;
+  region?: string;
+  province?: string;
+  country?: string;
+}
+
 interface NominatimItem {
   place_id?: number;
   display_name?: string;
   lat?: string;
   lon?: string;
   type?: string;
-  address?: {
-    road?: string;
-    house_number?: string;
-    suburb?: string;
-    neighbourhood?: string;
-    city?: string;
-    town?: string;
-    village?: string;
-    state?: string;
-  };
+  address?: NominatimAddress;
 }
 
 // Bounding box aproximado de la provincia de Santiago del Estero (Oeste, Norte, Este, Sur)
@@ -34,6 +49,8 @@ const SDE_VIEWBOX = '-65.25,-25.60,-61.65,-30.15';
   providedIn: 'root',
 })
 export class GeocodingService {
+  private readonly reverseCache = new Map<string, ReverseGeocodeAddress>();
+
   /**
    * Detecta si el texto ingresado corresponde a un par de coordenadas "Lat, Lng"
    * (ej: "-27.7865, -64.2600", "-27.7865 -64.2600", "-27.7865° , -64.2600°").
@@ -83,6 +100,81 @@ export class GeocodingService {
 
     // 2do intento: acotado a toda Argentina
     return this.fetchNominatim(trimmed, false, signal);
+  }
+
+  async reverseGeocode(
+    lat: number,
+    lng: number,
+    signal?: AbortSignal
+  ): Promise<ReverseGeocodeAddress | null> {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return null;
+    }
+
+    const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const cached = this.reverseCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const params = new URLSearchParams({
+      lat: lat.toFixed(6),
+      lon: lng.toFixed(6),
+      format: 'jsonv2',
+      addressdetails: '1',
+      zoom: '18',
+      'accept-language': 'es',
+    });
+
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?${params.toString()}`,
+      {
+        signal,
+        headers: {
+          Accept: 'application/json',
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = (await response.json()) as NominatimItem;
+    const parsed = this.extractReverseAddress(data.address);
+    if (!parsed) {
+      return null;
+    }
+
+    this.reverseCache.set(cacheKey, parsed);
+    return parsed;
+  }
+
+  extractReverseAddress(addr?: NominatimAddress | null): ReverseGeocodeAddress | null {
+    if (!addr) {
+      return null;
+    }
+
+    const country = (addr.country ?? '').trim();
+    const province = (addr.state || addr.province || addr.region || '').trim();
+    const city = (
+      addr.city ||
+      addr.town ||
+      addr.village ||
+      addr.municipality ||
+      addr.county ||
+      ''
+    ).trim();
+
+    const street = [addr.road, addr.house_number].filter(Boolean).join(' ').trim();
+    const area = (addr.neighbourhood || addr.suburb || addr.quarter || '').trim();
+    const address = [street, area && area !== city ? area : ''].filter(Boolean).join(' · ');
+
+    if (!country && !province && !city && !address) {
+      return null;
+    }
+
+    return { country, province, city, address };
   }
 
   private async fetchNominatim(

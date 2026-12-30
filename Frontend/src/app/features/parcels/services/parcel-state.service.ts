@@ -5,6 +5,7 @@ import {
   BaseMapLayerId,
   MAP_CONFIG,
 } from '@core/config/map.config';
+import { GeocodingService } from '@core/services/geocoding.service';
 import { GeolocationService } from '@core/services/geolocation.service';
 import { NotificationService } from '@core/services/notification.service';
 import { StorageService } from '@core/services/storage.service';
@@ -56,6 +57,7 @@ export class ParcelStateService {
   private readonly storage = inject(StorageService);
   private readonly notifications = inject(NotificationService);
   private readonly geolocation = inject(GeolocationService);
+  private readonly geocoding = inject(GeocodingService);
   private readonly geometry = inject(ParcelGeometryService);
   private readonly parcelIo = inject(ParcelIoService);
 
@@ -90,8 +92,10 @@ export class ParcelStateService {
   private readonly _measureCoords = signal<LngLat[]>([]);
   private readonly _undoStack = signal<WorkspaceSnapshot[]>([]);
   private readonly _redoStack = signal<WorkspaceSnapshot[]>([]);
+  private readonly _isDetectingLocation = signal<boolean>(false);
 
   private readonly _mapCommand$ = new Subject<MapCommand>();
+  private readonly autoLocatedParcelIds = new Set<string>();
   private focusOnNextGpsFix = false;
 
   readonly parcels = this._parcels.asReadonly();
@@ -179,7 +183,28 @@ export class ParcelStateService {
   readonly gpsStatus = this.geolocation.status;
   readonly isGpsTracking = this.geolocation.isTracking;
   readonly gpsAccuracy = computed(() => this.geolocation.position()?.accuracy ?? null);
+  readonly isDetectingLocation = this._isDetectingLocation.asReadonly();
   readonly mapCommand$ = this._mapCommand$.asObservable();
+
+  readonly knownLocations = computed<{
+    countries: string[];
+    provinces: string[];
+    cities: string[];
+  }>(() => {
+    const countries = new Set<string>();
+    const provinces = new Set<string>();
+    const cities = new Set<string>();
+    for (const p of this._parcels()) {
+      if (p.country?.trim()) countries.add(p.country.trim());
+      if (p.province?.trim()) provinces.add(p.province.trim());
+      if (p.city?.trim()) cities.add(p.city.trim());
+    }
+    return {
+      countries: Array.from(countries),
+      provinces: Array.from(provinces),
+      cities: Array.from(cities),
+    };
+  });
 
   readonly draftVertexCount = computed(() => this._draftCoords().length);
   readonly draftHasSelfIntersection = computed(() =>
@@ -208,6 +233,12 @@ export class ParcelStateService {
     }
     return this._parcels().find((p) => p.id === id) ?? null;
   });
+
+  readonly hasSelectedParcel = computed<boolean>(() => this.selectedParcel() !== null);
+
+  readonly totalParcelsAreaM2 = computed<number>(() =>
+    this.parcelListItems().reduce((acc, item) => acc + item.metrics.areaM2, 0)
+  );
 
   readonly selectedMetrics = computed<ParcelMetrics | null>(() => {
     const selected = this.selectedParcel();
@@ -490,6 +521,7 @@ export class ParcelStateService {
     this._isDrawing.set(false);
     this.selectParcel(parcel.id, false);
     this._mapCommand$.next({ type: 'startAnimation', parcel, revealAfter: true });
+    void this.detectParcelLocation(parcel.id, false);
   }
 
   selectParcel(id: string | null, focusOnMap = false): void {
@@ -514,6 +546,109 @@ export class ParcelStateService {
         this._mapCommand$.next({ type: 'focusParcel', parcelId: parcel.id });
         this.notifications.show(`${parcel.name} seleccionada`);
       }
+
+      if (
+        !parcel.country &&
+        !parcel.province &&
+        !parcel.city &&
+        !this.autoLocatedParcelIds.has(parcel.id)
+      ) {
+        void this.detectParcelLocation(parcel.id, false);
+      }
+    }
+  }
+
+  async detectParcelLocation(parcelId?: string, manual = true): Promise<boolean> {
+    const targetId = parcelId ?? this._selectedParcelId();
+    if (!targetId) {
+      return false;
+    }
+
+    const parcel = this._parcels().find((item) => item.id === targetId);
+    if (!parcel || parcel.coords.length < 3) {
+      return false;
+    }
+
+    this.autoLocatedParcelIds.add(targetId);
+    this._isDetectingLocation.set(true);
+
+    try {
+      const [lat, lng] = this.geometry.getLabelLatLng(parcel.coords);
+      const resolved = await this.geocoding.reverseGeocode(lat, lng);
+      if (!resolved) {
+        if (manual) {
+          this.notifications.show('No se pudo detectar la ubicación automáticamente.');
+        }
+        return false;
+      }
+
+      const latest = this._parcels().find((item) => item.id === targetId);
+      if (!latest) {
+        return false;
+      }
+
+      const nextCountry = manual ? resolved.country || latest.country || '' : latest.country || resolved.country;
+      const nextProvince = manual ? resolved.province || latest.province || '' : latest.province || resolved.province;
+      const nextCity = manual ? resolved.city || latest.city || '' : latest.city || resolved.city;
+      const nextAddress = manual ? resolved.address || latest.address || '' : latest.address || resolved.address;
+
+      if (manual) {
+        this.pushUndoSnapshot('Detectar ubicación');
+      }
+
+      this._parcels.update((items) =>
+        items.map((item) =>
+          item.id === targetId
+            ? {
+                ...item,
+                ...(nextCountry ? { country: nextCountry } : {}),
+                ...(nextProvince ? { province: nextProvince } : {}),
+                ...(nextCity ? { city: nextCity } : {}),
+                ...(nextAddress ? { address: nextAddress } : {}),
+              }
+            : item
+        )
+      );
+      this.persist();
+
+      if (manual) {
+        const summary = [nextCity, nextProvince, nextCountry].filter(Boolean).join(', ');
+        this.notifications.show(
+          summary ? `Ubicación detectada: ${summary}` : 'Ubicación actualizada'
+        );
+      }
+      return true;
+    } catch {
+      if (manual) {
+        this.notifications.show('Sin conexión para detectar ubicación. Podés escribirla manualmente.');
+      }
+      return false;
+    } finally {
+      this._isDetectingLocation.set(false);
+    }
+  }
+
+  returnToOverview(focusAll = true): void {
+    const hadSelection = this._selectedParcelId() !== null;
+    if (this._editingParcelId()) {
+      this.clearGeometryEditState();
+    }
+    if (this._splittingParcelId()) {
+      this.clearParcelSplitState();
+    }
+    if (this._isMeasuring()) {
+      this.clearMeasureState();
+    }
+    this._selectedSubQuadrantCode.set(null);
+    this._highlightedHistoryId.set(null);
+    this._mapCommand$.next({ type: 'stopAnimation' });
+    this._selectedParcelId.set(null);
+
+    if (focusAll) {
+      this._mapCommand$.next({ type: 'centerAll' });
+    }
+    if (hadSelection) {
+      this.notifications.show('Vista general del mapa');
     }
   }
 
@@ -895,6 +1030,10 @@ export class ParcelStateService {
       owner: original.owner,
       use: original.use,
       color: piece.color,
+      ...(original.country ? { country: original.country } : {}),
+      ...(original.province ? { province: original.province } : {}),
+      ...(original.city ? { city: original.city } : {}),
+      ...(original.address ? { address: original.address } : {}),
       notes: original.notes,
       gridCols: 1,
       gridRows: 1,
@@ -1338,12 +1477,20 @@ export class ParcelStateService {
         if (item.id !== selectedId) {
           return item;
         }
+        const country = payload.country.trim();
+        const province = payload.province.trim();
+        const city = payload.city.trim();
+        const address = payload.address.trim();
         return {
           ...item,
           name: payload.name.trim() || item.name,
           owner: payload.owner.trim(),
           use: payload.use,
           color: this.sanitizeColor(payload.color),
+          country: country || undefined,
+          province: province || undefined,
+          city: city || undefined,
+          address: address || undefined,
           notes: payload.notes.trim(),
         };
       })
@@ -1382,6 +1529,13 @@ export class ParcelStateService {
 
   centerMap(): void {
     this._mapCommand$.next({ type: 'centerAll' });
+  }
+
+  focusSelectedParcel(): void {
+    const id = this._selectedParcelId();
+    if (id) {
+      this._mapCommand$.next({ type: 'focusParcel', parcelId: id });
+    }
   }
 
   zoomIn(): void {
@@ -1513,9 +1667,8 @@ export class ParcelStateService {
       this.persist();
     }
 
-    if (validParcels.length > 0) {
-      this.selectParcel(validParcels[0].id, false);
-    }
+    // Por defecto no se selecciona ninguna parcela: iniciamos siempre en Vista General
+    this._selectedParcelId.set(null);
   }
 
   private loadBaseLayerFromStorage(): void {
@@ -1560,12 +1713,21 @@ export class ParcelStateService {
     const origin = this.parcelIo.sanitizeOrigin(candidate.origin);
     const photos = this.parcelIo.sanitizePhotos(candidate.photos);
 
+    const country = typeof candidate.country === 'string' ? candidate.country.trim() : '';
+    const province = typeof candidate.province === 'string' ? candidate.province.trim() : '';
+    const city = typeof candidate.city === 'string' ? candidate.city.trim() : '';
+    const address = typeof candidate.address === 'string' ? candidate.address.trim() : '';
+
     return {
       id: String(candidate.id),
       name: String(candidate.name || 'Parcela'),
       owner: String(candidate.owner || ''),
       use,
       color: this.sanitizeColor(candidate.color),
+      ...(country ? { country } : {}),
+      ...(province ? { province } : {}),
+      ...(city ? { city } : {}),
+      ...(address ? { address } : {}),
       notes: String(candidate.notes || ''),
       gridCols: this.clampGrid(Number(candidate.gridCols)),
       gridRows: this.clampGrid(Number(candidate.gridRows)),

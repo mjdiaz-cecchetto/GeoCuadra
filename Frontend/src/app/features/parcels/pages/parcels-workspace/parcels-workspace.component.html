@@ -21,6 +21,8 @@
     [gpsPosition]="state.gpsPosition()"
     [sheetSnap]="sheetSnap()"
     [showCenterReticle]="mobileReticle()"
+    [reticleSnapping]="state.isSnappingToStart()"
+    [reticleCrossing]="state.liveDraftTelemetry().hasSelfIntersection"
     [commands$]="state.mapCommand$"
     (mapClick)="onMapClick($event)"
     (closeOnStart)="state.closeDraftAndAnimate()"
@@ -45,6 +47,7 @@
     [gpsPosition]="state.gpsPosition()"
     [gpsStatus]="state.gpsStatus()"
     [rightDrawerOpen]="parcelsPaletteOpen()"
+    [sheetSnap]="sheetSnap()"
     [searchHiddenOnMobile]="state.isDrawing() || state.isEditingGeometry() || state.isSplittingParcel() || state.isMeasuring()"
     (stopGps)="state.stopGpsTracking()"
   ></app-map-telemetry-hud>
@@ -52,7 +55,7 @@
   <app-map-search-bar
     [searchPin]="state.searchPin()"
     [rightDrawerOpen]="parcelsPaletteOpen()"
-    [hiddenOnMobile]="state.isDrawing() || state.isEditingGeometry() || state.isSplittingParcel() || state.isMeasuring()"
+    [hiddenOnMobile]="state.isDrawing() || state.isEditingGeometry() || state.isSplittingParcel() || state.isMeasuring() || sheetSnap() === 'expanded'"
     (locationSelected)="onSearchLocationSelected($event)"
     (clearPin)="state.clearSearchPin()"
   ></app-map-search-bar>
@@ -87,8 +90,10 @@
     [vertexCount]="state.draftVertexCount()"
     [canClose]="state.canCloseDraft()"
     [snappingToStart]="state.isSnappingToStart()"
+    [hasSelfIntersection]="state.liveDraftTelemetry().hasSelfIntersection"
     [reticleActive]="mobileReticle()"
     [gpsStatus]="state.gpsStatus()"
+    [telemetry]="state.liveDraftTelemetry()"
     (toggleReticle)="onToggleMobileReticle()"
     (markCenter)="state.markCenterVertex()"
     (markGps)="state.markGpsVertex()"
@@ -142,12 +147,22 @@
     [history]="state.parcelHistory()"
     [highlightedHistoryId]="state.highlightedHistoryId()"
     (closeDrawer)="parcelsPaletteOpen.set(false)"
+    (tabChange)="onParcelsPaletteTabChange($event)"
     (selectParcel)="onParcelSelectFromDrawer($event)"
+    (returnToOverview)="onReturnToOverview()"
     (splitParcel)="onStartSplitFromDrawer($event)"
     (openReport)="onOpenReportFromDrawer($event)"
     (toggleHistoryOverlay)="state.toggleHistoryOverlay($event)"
     (restoreHistory)="onRequestRestoreHistory($event)"
   ></app-saved-parcels-drawer>
+
+  <!-- Backdrop sutil en móvil cuando el sheet está expandido (tocar arriba vuelve a mostrar mapa) -->
+  <div
+    class="mobile-sheet-scrim fixed inset-0 z-[995]"
+    [class.mobile-sheet-scrim--visible]="sheetSnap() === 'expanded'"
+    role="presentation"
+    (click)="sheetSnap.set('half')"
+  ></div>
 
   <aside
     class="side-panel z-[1000] bg-white panel-shadow flex flex-col overflow-hidden"
@@ -155,6 +170,7 @@
     [class.side-panel--half]="sheetSnap() === 'half'"
     [class.side-panel--expanded]="sheetSnap() === 'expanded'"
     [class.side-panel--dragging]="isDraggingSheet()"
+    [class.side-panel--hidden-mobile]="state.isDrawing() || state.isEditingGeometry() || state.isSplittingParcel() || state.isMeasuring()"
     [style.height.px]="draggingHeightPx()"
   >
     <app-bottom-sheet-handle
@@ -169,6 +185,8 @@
 
     <app-side-panel-header
       [activeParcelName]="state.selectedParcel()?.name ?? null"
+      [activeParcelColor]="state.selectedParcel()?.color ?? null"
+      [hasSelection]="state.hasSelectedParcel()"
       [parcelCount]="state.parcels().length"
       [historyCount]="state.parcelHistory().length"
       [parcelsPaletteOpen]="parcelsPaletteOpen()"
@@ -185,51 +203,60 @@
       (undoRequested)="state.undo()"
       (redoRequested)="state.redo()"
       (toggleSheetRequested)="onToggleSheetHeader()"
+      (returnToOverviewRequested)="onReturnToOverview()"
     ></app-side-panel-header>
 
-    <!-- Pestañas minimalistas visibles solo en móvil cuando el panel está abierto -->
-    <div class="mobile-panel-tabs px-4 pt-2.5 pb-1 shrink-0">
-      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F3FA]">
-        <button
-          type="button"
-          (click)="setMobilePanelTab('parcel')"
-          class="mobile-tab-btn py-1.5 rounded-lg text-[11px] font-bold transition"
-          [class.mobile-tab-btn--active]="mobilePanelTab() === 'parcel'"
-          [class.mobile-tab-btn--idle]="mobilePanelTab() !== 'parcel'"
-        >
-          Parcela
-        </button>
+    <!-- Pestañas minimalistas visibles solo en móvil cuando hay una parcela seleccionada -->
+    @if (state.hasSelectedParcel()) {
+      <div class="mobile-panel-tabs px-3.5 pt-2 pb-1 shrink-0 ui-fade-slide-up">
+        <div class="mobile-tabs-track relative grid grid-cols-3 p-1 rounded-xl bg-[#F4F3FA]">
+          <span
+            class="mobile-tab-indicator"
+            [style.transform]="'translateX(' + (mobilePanelTabIndex() * 100) + '%)'"
+            aria-hidden="true"
+          ></span>
 
-        <button
-          type="button"
-          (click)="setMobilePanelTab('quadrant')"
-          class="mobile-tab-btn py-1.5 rounded-lg text-[11px] font-bold transition"
-          [class.mobile-tab-btn--active]="mobilePanelTab() === 'quadrant'"
-          [class.mobile-tab-btn--idle]="mobilePanelTab() !== 'quadrant'"
-        >
-          Cuadrante
-        </button>
+          <button
+            type="button"
+            (click)="setMobilePanelTab('parcel')"
+            class="mobile-tab-btn relative z-10 py-1.5 rounded-lg text-[11px] font-bold transition-colors"
+            [class.mobile-tab-btn--active]="mobilePanelTab() === 'parcel'"
+            [class.mobile-tab-btn--idle]="mobilePanelTab() !== 'parcel'"
+          >
+            Parcela
+          </button>
 
-        <button
-          type="button"
-          (click)="setMobilePanelTab('photos')"
-          class="mobile-tab-btn py-1.5 rounded-lg text-[11px] font-bold transition"
-          [class.mobile-tab-btn--active]="mobilePanelTab() === 'photos'"
-          [class.mobile-tab-btn--idle]="mobilePanelTab() !== 'photos'"
-        >
-          Fotos@if (state.selectedPhotos().length > 0) { ({{ state.selectedPhotos().length }}) }
-        </button>
+          <button
+            type="button"
+            (click)="setMobilePanelTab('quadrant')"
+            class="mobile-tab-btn relative z-10 py-1.5 rounded-lg text-[11px] font-bold transition-colors"
+            [class.mobile-tab-btn--active]="mobilePanelTab() === 'quadrant'"
+            [class.mobile-tab-btn--idle]="mobilePanelTab() !== 'quadrant'"
+          >
+            Cuadrante
+          </button>
+
+          <button
+            type="button"
+            (click)="setMobilePanelTab('photos')"
+            class="mobile-tab-btn relative z-10 py-1.5 rounded-lg text-[11px] font-bold transition-colors"
+            [class.mobile-tab-btn--active]="mobilePanelTab() === 'photos'"
+            [class.mobile-tab-btn--idle]="mobilePanelTab() !== 'photos'"
+          >
+            Fotos@if (state.selectedPhotos().length > 0) { ({{ state.selectedPhotos().length }}) }
+          </button>
+        </div>
       </div>
-    </div>
+    }
 
-    <div class="panel-body flex-1 overflow-y-auto custom-scroll px-5 py-4 space-y-4">
+    <div class="panel-body flex-1 overflow-y-auto custom-scroll px-5 py-3.5 space-y-3.5">
       @if (state.canUndo() || state.canRedo()) {
         <div class="mobile-undo-bar flex items-center justify-end gap-1.5">
           <button
             type="button"
             [disabled]="!state.canUndo()"
             (click)="state.undo()"
-            class="px-2.5 py-1 rounded-lg bg-[#F5F4FB] text-[#141326] disabled:opacity-35 text-[11px] font-bold transition"
+            class="tap-scale px-2.5 py-1 rounded-lg bg-[#F5F4FB] text-[#141326] disabled:opacity-35 text-[11px] font-bold transition"
           >
             ↶ Deshacer
           </button>
@@ -237,114 +264,200 @@
             type="button"
             [disabled]="!state.canRedo()"
             (click)="state.redo()"
-            class="px-2.5 py-1 rounded-lg bg-[#F5F4FB] text-[#141326] disabled:opacity-35 text-[11px] font-bold transition"
+            class="tap-scale px-2.5 py-1 rounded-lg bg-[#F5F4FB] text-[#141326] disabled:opacity-35 text-[11px] font-bold transition"
           >
             ↷ Rehacer
           </button>
         </div>
       }
 
-      <div
-        class="panel-section"
-        [class.panel-section--mobile-hidden]="
-          mobilePanelTab() !== 'parcel' ||
-          (!state.isDrawing() && state.draftVertexCount() === 0 && state.selectedParcel() !== null)
-        "
-      >
-        <app-drawing-controls
-          [isDrawing]="state.isDrawing()"
-          [vertexCount]="state.draftVertexCount()"
-          [canClose]="state.canCloseDraft()"
-          [vertices]="state.draftVerticesDetail()"
-          [telemetry]="state.liveDraftTelemetry()"
-          [gpsStatus]="state.gpsStatus()"
-          [gpsAccuracy]="state.gpsAccuracy()"
-          (toggleDraw)="state.toggleDrawingMode()"
-          (closeParcel)="state.closeDraftAndAnimate()"
-          (undoVertex)="state.undoDraftVertex()"
-          (cancelDraft)="state.cancelDraft()"
-          (markGpsVertex)="state.markGpsVertex()"
-          (copyCoord)="onCopyDraftCoord($event)"
-        ></app-drawing-controls>
-      </div>
+      @if (!state.hasSelectedParcel()) {
+        <!-- VISTA GENERAL (estado por defecto: ninguna parcela seleccionada) -->
+        <div class="overview-view space-y-3.5 ui-fade-slide-up">
+          <app-drawing-controls
+            [isDrawing]="state.isDrawing()"
+            [vertexCount]="state.draftVertexCount()"
+            [canClose]="state.canCloseDraft()"
+            [vertices]="state.draftVerticesDetail()"
+            [telemetry]="state.liveDraftTelemetry()"
+            [gpsStatus]="state.gpsStatus()"
+            [gpsAccuracy]="state.gpsAccuracy()"
+            (toggleDraw)="state.toggleDrawingMode()"
+            (closeParcel)="state.closeDraftAndAnimate()"
+            (undoVertex)="state.undoDraftVertex()"
+            (cancelDraft)="state.cancelDraft()"
+            (markGpsVertex)="state.markGpsVertex()"
+            (copyCoord)="onCopyDraftCoord($event)"
+          ></app-drawing-controls>
 
-      <div
-        class="panel-section space-y-4"
-        [class.panel-section--mobile-hidden]="mobilePanelTab() !== 'quadrant'"
-      >
-        <app-quadrant-animation-controls
-          [showGrid]="state.showGrid()"
-          [gridCols]="state.gridCols()"
-          [gridRows]="state.gridRows()"
-          [animSpeed]="state.animSpeed()"
-          (showGridChange)="state.setShowGrid($event)"
-          (gridColsChange)="state.updateGridCols($event)"
-          (gridRowsChange)="state.updateGridRows($event)"
-          (replayAnimation)="state.replayAnimation()"
-          (animSpeedChange)="onAnimSpeedChange($event)"
-        ></app-quadrant-animation-controls>
+          <app-section-card title="Vista general" surface="tinted">
+            <span card-header-action class="text-[10px] font-bold text-[#5E5CE6] tabular-nums">
+              {{ state.parcels().length }} {{ state.parcels().length === 1 ? 'parcela' : 'parcelas' }}
+            </span>
 
-        @if (state.showGrid() && state.selectedSubQuadrants().length > 0) {
-          <app-sub-quadrant-inspector
-            [subQuadrants]="state.selectedSubQuadrants()"
-            [selectedCode]="state.selectedSubQuadrantCode()"
-            [selectedCell]="state.selectedSubQuadrant()"
-            [disabled]="state.isDrawing() || state.isEditingGeometry() || state.isSplittingParcel()"
-            (selectCell)="onSubQuadrantSelectFromPanel($event)"
-            (clearSelection)="state.clearSubQuadrantSelection()"
-            (statusChange)="state.updateSubQuadrantStatus($event.code, $event.status)"
-            (notesChange)="state.updateSubQuadrantNotes($event.code, $event.notes)"
-            (copyCentroid)="onCopyFormCoord($event)"
-          ></app-sub-quadrant-inspector>
-        }
-      </div>
+            <div class="space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <app-metric-card
+                  label="Superficie total"
+                  [value]="state.totalParcelsAreaM2() | formatArea"
+                ></app-metric-card>
 
-      <div
-        class="panel-section"
-        [class.panel-section--mobile-hidden]="mobilePanelTab() !== 'parcel'"
-      >
-        <app-parcel-form
-          [parcel]="state.selectedParcel()"
-          [metrics]="state.selectedMetrics()"
-          [geoSummary]="state.selectedGeoSummary()"
-          [isEditingGeometry]="state.isEditingGeometry()"
-          [isSplittingParcel]="state.isSplittingParcel()"
-          [editingHasSelfIntersection]="state.editingHasSelfIntersection()"
-          [activeEditVertexIndex]="state.activeEditVertexIndex()"
-          [canRemoveEditingVertex]="state.canRemoveEditingVertex()"
-          (saveParcel)="onSaveParcel($event)"
-          (deleteParcel)="onRequestDeleteParcel()"
-          (openReport)="onOpenReportForSelected()"
-          (startGeometryEdit)="state.startGeometryEdit()"
-          (startParcelSplit)="state.startParcelSplit()"
-          (openOriginHistory)="onOpenOriginHistory($event)"
-          (saveGeometryEdit)="state.saveGeometryEdit()"
-          (discardGeometryEdit)="state.discardGeometryEdit()"
-          (selectEditVertex)="state.selectEditVertex($event)"
-          (removeEditVertex)="state.removeEditingVertex($event)"
-          (copyCoordinates)="onCopyFormCoord($event)"
-        ></app-parcel-form>
-      </div>
+                <app-metric-card
+                  label="Parcelas activas"
+                  [value]="'' + state.parcels().length"
+                ></app-metric-card>
+              </div>
 
-      <div
-        class="panel-section"
-        [class.panel-section--mobile-hidden]="mobilePanelTab() !== 'photos'"
-      >
-        @if (!state.selectedParcel()) {
-          <div class="mobile-empty-photos text-xs text-gray-400 bg-[#F8F7FC] rounded-2xl p-4 text-center">
-            Seleccioná o dibujá una parcela para adjuntar fotos de campo.
+              <p class="text-[11px] text-gray-500 leading-relaxed">
+                @if (state.parcels().length > 0) {
+                  Tocá una parcela en el mapa o elegila desde la lista para inspeccionar sus datos, cuadrantes y fotos.
+                } @else {
+                  Aún no tenés parcelas cargadas. Dibujá una en el mapa o importá un archivo GeoJSON, KML o JSON desde <strong>Datos</strong>.
+                }
+              </p>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  (click)="onToggleParcelsPalette()"
+                  class="tap-scale py-2 px-3 rounded-xl bg-[#141326] hover:bg-[#252340] text-white text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                    <line x1="8" y1="18" x2="21" y2="18"></line>
+                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                  </svg>
+                  <span>Ver parcelas</span>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="state.centerMap()"
+                  class="tap-scale py-2 px-3 rounded-xl bg-white border border-gray-200 hover:bg-[#ECEAFE] hover:border-[#5E5CE6]/35 text-[#5E5CE6] text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+                  </svg>
+                  <span>Centrar mapa</span>
+                </button>
+              </div>
+            </div>
+          </app-section-card>
+        </div>
+      } @else {
+        <!-- DETALLE DE PARCELA SELECCIONADA -->
+        @if (state.isDrawing() || state.draftVertexCount() > 0) {
+          <div class="panel-section ui-fade-slide-up">
+            <app-drawing-controls
+              [isDrawing]="state.isDrawing()"
+              [vertexCount]="state.draftVertexCount()"
+              [canClose]="state.canCloseDraft()"
+              [vertices]="state.draftVerticesDetail()"
+              [telemetry]="state.liveDraftTelemetry()"
+              [gpsStatus]="state.gpsStatus()"
+              [gpsAccuracy]="state.gpsAccuracy()"
+              (toggleDraw)="state.toggleDrawingMode()"
+              (closeParcel)="state.closeDraftAndAnimate()"
+              (undoVertex)="state.undoDraftVertex()"
+              (cancelDraft)="state.cancelDraft()"
+              (markGpsVertex)="state.markGpsVertex()"
+              (copyCoord)="onCopyDraftCoord($event)"
+            ></app-drawing-controls>
           </div>
         }
-        <app-parcel-photos-gallery
-          [photos]="state.selectedPhotos()"
-          [hasParcel]="state.selectedParcel() !== null"
-          [activeSubQuadrantCode]="state.selectedSubQuadrantCode()"
-          (photoAdded)="state.addPhotoToSelectedParcel($event.dataUrl, $event.caption, $event.subQuadrantCode)"
-          (captionUpdated)="state.updatePhotoCaption($event.photoId, $event.caption)"
-          (photoRemoved)="state.removePhotoFromSelectedParcel($event)"
-          (copyCoordinates)="onCopyFormCoord($event)"
-        ></app-parcel-photos-gallery>
-      </div>
+
+        <div
+          class="panel-section ui-fade-slide-up"
+          [class.panel-section--mobile-hidden]="mobilePanelTab() !== 'parcel'"
+        >
+          <app-parcel-form
+            [parcel]="state.selectedParcel()"
+            [metrics]="state.selectedMetrics()"
+            [geoSummary]="state.selectedGeoSummary()"
+            [isEditingGeometry]="state.isEditingGeometry()"
+            [isSplittingParcel]="state.isSplittingParcel()"
+            [editingHasSelfIntersection]="state.editingHasSelfIntersection()"
+            [activeEditVertexIndex]="state.activeEditVertexIndex()"
+            [canRemoveEditingVertex]="state.canRemoveEditingVertex()"
+            [isDetectingLocation]="state.isDetectingLocation()"
+            [knownLocations]="state.knownLocations()"
+            (saveParcel)="onSaveParcel($event)"
+            (deleteParcel)="onRequestDeleteParcel()"
+            (openReport)="onOpenReportForSelected()"
+            (startGeometryEdit)="state.startGeometryEdit()"
+            (startParcelSplit)="state.startParcelSplit()"
+            (openOriginHistory)="onOpenOriginHistory($event)"
+            (saveGeometryEdit)="state.saveGeometryEdit()"
+            (discardGeometryEdit)="state.discardGeometryEdit()"
+            (selectEditVertex)="state.selectEditVertex($event)"
+            (removeEditVertex)="state.removeEditingVertex($event)"
+            (detectLocation)="state.detectParcelLocation()"
+            (copyCoordinates)="onCopyFormCoord($event)"
+          ></app-parcel-form>
+        </div>
+
+        <div
+          class="panel-section space-y-3.5 ui-fade-slide-up"
+          [class.panel-section--mobile-hidden]="mobilePanelTab() !== 'quadrant'"
+        >
+          <app-quadrant-animation-controls
+            [showGrid]="state.showGrid()"
+            [gridCols]="state.gridCols()"
+            [gridRows]="state.gridRows()"
+            [animSpeed]="state.animSpeed()"
+            (showGridChange)="state.setShowGrid($event)"
+            (gridColsChange)="state.updateGridCols($event)"
+            (gridRowsChange)="state.updateGridRows($event)"
+            (replayAnimation)="state.replayAnimation()"
+            (animSpeedChange)="onAnimSpeedChange($event)"
+          ></app-quadrant-animation-controls>
+
+          @if (state.showGrid() && state.selectedSubQuadrants().length > 0) {
+            <app-sub-quadrant-inspector
+              [subQuadrants]="state.selectedSubQuadrants()"
+              [selectedCode]="state.selectedSubQuadrantCode()"
+              [selectedCell]="state.selectedSubQuadrant()"
+              [disabled]="state.isDrawing() || state.isEditingGeometry() || state.isSplittingParcel()"
+              (selectCell)="onSubQuadrantSelectFromPanel($event)"
+              (clearSelection)="state.clearSubQuadrantSelection()"
+              (statusChange)="state.updateSubQuadrantStatus($event.code, $event.status)"
+              (notesChange)="state.updateSubQuadrantNotes($event.code, $event.notes)"
+              (copyCentroid)="onCopyFormCoord($event)"
+            ></app-sub-quadrant-inspector>
+          }
+        </div>
+
+        <div
+          class="panel-section ui-fade-slide-up"
+          [class.panel-section--mobile-hidden]="mobilePanelTab() !== 'photos'"
+        >
+          <app-parcel-photos-gallery
+            [photos]="state.selectedPhotos()"
+            [hasParcel]="state.selectedParcel() !== null"
+            [activeSubQuadrantCode]="state.selectedSubQuadrantCode()"
+            (photoAdded)="state.addPhotoToSelectedParcel($event.dataUrl, $event.caption, $event.subQuadrantCode)"
+            (captionUpdated)="state.updatePhotoCaption($event.photoId, $event.caption)"
+            (photoRemoved)="state.removePhotoFromSelectedParcel($event)"
+            (copyCoordinates)="onCopyFormCoord($event)"
+          ></app-parcel-photos-gallery>
+        </div>
+
+        <!-- Acceso directo explícito al pie para volver a Vista General -->
+        <button
+          type="button"
+          (click)="onReturnToOverview()"
+          class="tap-scale w-full py-2 px-3 rounded-xl bg-[#F5F4FB] hover:bg-[#ECEAFE] text-[#5E5CE6] text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="m15 18-6-6 6-6"></path>
+          </svg>
+          <span>Volver a vista general</span>
+        </button>
+      }
     </div>
   </aside>
 

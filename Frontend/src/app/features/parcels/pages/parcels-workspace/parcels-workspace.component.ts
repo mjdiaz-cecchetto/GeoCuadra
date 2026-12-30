@@ -98,12 +98,17 @@ export class ParcelsWorkspaceComponent {
   readonly pendingImport = signal<PendingImportState | null>(null);
   readonly pendingRestoreHistory = signal<ParcelHistoryRecord | null>(null);
 
+  readonly mobilePanelTabIndex = computed<number>(() => {
+    const tab = this.mobilePanelTab();
+    return tab === 'parcel' ? 0 : tab === 'quadrant' ? 1 : 2;
+  });
+
   readonly deleteDialogMessage = computed(() => {
     const parcel = this.state.selectedParcel();
     if (!parcel) {
       return '¿Confirmás la eliminación de esta parcela?';
     }
-    return `¿Querés eliminar "${parcel.name}"? Esta acción no se puede deshacer.`;
+    return `¿Querés eliminar "${parcel.name}"? Podés deshacerlo luego con Deshacer (Ctrl+Z).`;
   });
 
   readonly deleteDialogDetail = computed(() => {
@@ -172,6 +177,7 @@ export class ParcelsWorkspaceComponent {
         if (drawing && this.isMobileViewport()) {
           this.sheetSnap.set('collapsed');
           this.parcelsPaletteOpen.set(false);
+          this.mobileReticle.set(true);
         }
         if (!drawing) {
           this.mobileReticle.set(false);
@@ -204,9 +210,17 @@ export class ParcelsWorkspaceComponent {
   }
 
   onParcelSelectFromMap(parcelId: string): void {
+    const wasSelected = this.state.selectedParcelId() === parcelId;
     this.state.selectParcel(parcelId, false);
-    if (this.isMobileViewport() && this.sheetSnap() === 'collapsed') {
-      this.sheetSnap.set('half');
+    this.mobilePanelTab.set('parcel');
+
+    if (this.isMobileViewport()) {
+      if (this.sheetSnap() === 'collapsed') {
+        this.sheetSnap.set('half');
+      }
+      if (!wasSelected) {
+        setTimeout(() => this.state.focusSelectedParcel(), 70);
+      }
     }
   }
 
@@ -218,6 +232,18 @@ export class ParcelsWorkspaceComponent {
         this.sheetSnap.set('half');
       }
     }
+  }
+
+  onReturnToOverview(): void {
+    this.mobilePanelTab.set('parcel');
+    if (this.isMobileViewport()) {
+      this.sheetSnap.set('collapsed');
+      this.parcelsPaletteOpen.set(false);
+      this.state.returnToOverview(false);
+      setTimeout(() => this.state.centerMap(), 70);
+      return;
+    }
+    this.state.returnToOverview(true);
   }
 
   setMobilePanelTab(tab: MobilePanelTab): void {
@@ -235,13 +261,19 @@ export class ParcelsWorkspaceComponent {
   }
 
   onParcelSelectFromDrawer(parcelId: string): void {
-    this.state.selectParcel(parcelId, true);
+    this.mobilePanelTab.set('parcel');
     if (this.isMobileViewport()) {
+      this.state.selectParcel(parcelId, false);
       this.parcelsPaletteOpen.set(false);
-      if (this.sheetSnap() === 'expanded') {
-        this.sheetSnap.set('half');
-      }
+      this.sheetSnap.set('half');
+      setTimeout(() => this.state.focusSelectedParcel(), 80);
+      return;
     }
+    this.state.selectParcel(parcelId, true);
+  }
+
+  onParcelsPaletteTabChange(tab: SavedParcelsTab): void {
+    this.parcelsPaletteTab.set(tab);
   }
 
   onStartSplitFromDrawer(parcelId: string): void {
@@ -462,8 +494,8 @@ export class ParcelsWorkspaceComponent {
     if (!this.isMobileViewport()) {
       return;
     }
-    const minPx = 76;
-    const maxPx = Math.round(window.innerHeight * 0.88);
+    const minPx = 60;
+    const maxPx = Math.round(window.innerHeight * 0.82);
     const nextPx = Math.max(minPx, Math.min(maxPx, this.dragStartHeightPx - deltaY));
     this.draggingHeightPx.set(nextPx);
   }
@@ -479,19 +511,19 @@ export class ParcelsWorkspaceComponent {
     const ratio = finalPx / vh;
 
     // Gesto rápido hacia abajo / arriba
-    if (deltaY > 55) {
+    if (deltaY > 50) {
       this.sheetSnap.set(this.sheetSnap() === 'expanded' ? 'half' : 'collapsed');
       return;
     }
-    if (deltaY < -55) {
+    if (deltaY < -50) {
       this.sheetSnap.set(this.sheetSnap() === 'collapsed' ? 'half' : 'expanded');
       return;
     }
 
     // Snap por altura final
-    if (ratio < 0.27) {
+    if (ratio < 0.24) {
       this.sheetSnap.set('collapsed');
-    } else if (ratio < 0.67) {
+    } else if (ratio < 0.6) {
       this.sheetSnap.set('half');
     } else {
       this.sheetSnap.set('expanded');
@@ -501,12 +533,12 @@ export class ParcelsWorkspaceComponent {
   private getSnapHeightPx(snap: BottomSheetSnap): number {
     const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
     if (snap === 'collapsed') {
-      return 74;
+      return 60;
     }
     if (snap === 'half') {
-      return Math.round(vh * 0.5);
+      return Math.max(285, Math.min(Math.round(vh * 0.46), Math.round(vh * 0.42)));
     }
-    return Math.round(vh * 0.85);
+    return Math.round(vh * 0.78);
   }
 
   private isMobileViewport(): boolean {

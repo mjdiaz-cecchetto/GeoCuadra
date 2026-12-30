@@ -29,4 +29,22 @@ describe('GeocodingService', () => {
     expect(service.parseDirectCoordinates('120.5, -64.26')).toBeNull();
     expect(service.parseDirectCoordinates('-27.78, 220.0')).toBeNull();
   });
+
+  it('should extract country, province, city and street/neighbourhood from reverse address', () => {
+    const parsed = service.extractReverseAddress({
+      country: 'Argentina',
+      state: 'Santiago del Estero',
+      city: 'La Banda',
+      road: 'Av. Besares',
+      house_number: '310',
+      neighbourhood: 'Centro',
+    });
+
+    expect(parsed).toEqual({
+      country: 'Argentina',
+      province: 'Santiago del Estero',
+      city: 'La Banda',
+      address: 'Av. Besares 310 · Centro',
+    });
+  });
 });

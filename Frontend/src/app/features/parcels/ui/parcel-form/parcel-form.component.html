@@ -12,9 +12,9 @@
         </p>
       </div>
     } @else {
-    <div class="space-y-2.5">
+    <div class="space-y-2">
       <div>
-        <label for="pName" class="block text-[11px] font-semibold text-gray-600 mb-1">
+        <label for="pName" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
           Nombre / Código
         </label>
         <input
@@ -22,13 +22,13 @@
           type="text"
           formControlName="name"
           placeholder="Ej. Parcela A-01"
-          class="w-full px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-[#141326]"
+          class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-[#141326] focus:outline-none focus:border-[#5E5CE6] transition"
         />
       </div>
 
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label for="pOwner" class="block text-[11px] font-semibold text-gray-600 mb-1">
+          <label for="pOwner" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
             Titular / Responsable
           </label>
           <input
@@ -36,18 +36,18 @@
             type="text"
             formControlName="owner"
             placeholder="Ej. Matías Díaz"
-            class="w-full px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs text-[#141326]"
+            class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs text-[#141326] focus:outline-none focus:border-[#5E5CE6] transition"
           />
         </div>
 
         <div>
-          <label for="pUse" class="block text-[11px] font-semibold text-gray-600 mb-1">
+          <label for="pUse" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
             Uso / Estado
           </label>
           <select
             id="pUse"
             formControlName="use"
-            class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-[#141326]"
+            class="w-full px-2 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-[#141326] focus:outline-none focus:border-[#5E5CE6] transition"
           >
             @for (option of useOptions; track option) {
               <option [value]="option">{{ option }}</option>
@@ -56,31 +56,161 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label for="pColor" class="block text-[11px] font-semibold text-gray-600 mb-1">
-            Color
-          </label>
+      <!-- Color rápido + selector personalizado -->
+      <div class="flex items-center justify-between gap-2 bg-white/80 rounded-xl px-2.5 py-1.5 border border-gray-100">
+        <span class="text-[10.5px] font-semibold text-gray-500">Color</span>
+        <div class="flex items-center gap-1.5">
+          @for (swatch of colorSwatches; track swatch) {
+            <button
+              type="button"
+              (click)="onSelectSwatch(swatch)"
+              [attr.aria-label]="'Color ' + swatch"
+              class="tap-scale w-5 h-5 rounded-full border-2 transition"
+              [style.background-color]="swatch"
+              [class.border-[#141326]]="form.controls.color.value.toLowerCase() === swatch.toLowerCase()"
+              [class.scale-110]="form.controls.color.value.toLowerCase() === swatch.toLowerCase()"
+              [class.border-white]="form.controls.color.value.toLowerCase() !== swatch.toLowerCase()"
+            ></button>
+          }
           <input
             id="pColor"
             type="color"
             formControlName="color"
-            class="w-full h-8 rounded-lg bg-white border border-gray-200 cursor-pointer"
+            title="Elegir otro color"
+            aria-label="Color personalizado"
+            class="w-6 h-6 rounded-full bg-white border border-gray-200 cursor-pointer p-0 overflow-hidden"
           />
+        </div>
+      </div>
+
+      <!-- Ubicación autocompletable (País, Provincia, Ciudad y Dirección / Barrio) -->
+      <div class="bg-white rounded-xl p-2.5 border border-gray-100 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+            Ubicación
+          </span>
+          <button
+            type="button"
+            [disabled]="isDetectingLocation()"
+            (click)="detectLocation.emit()"
+            title="Autocompletar país, provincia, ciudad y dirección desde las coordenadas de la parcela"
+            class="tap-scale px-2 py-0.5 rounded-lg bg-[#F5F4FB] hover:bg-[#ECEAFE] disabled:opacity-50 text-[#5E5CE6] text-[10px] font-bold inline-flex items-center gap-1 transition"
+          >
+            @if (isDetectingLocation()) {
+              <span class="loc-spinner" aria-hidden="true"></span>
+              <span>Detectando…</span>
+            } @else {
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+              <span>Autocompletar</span>
+            }
+          </button>
         </div>
 
-        <div>
-          <label for="pNotes" class="block text-[11px] font-semibold text-gray-600 mb-1">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="pCountry" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
+              País
+            </label>
+            <input
+              id="pCountry"
+              type="text"
+              list="geocuadra-countries"
+              autocomplete="country-name"
+              formControlName="country"
+              (input)="onCountryInput()"
+              placeholder="Ej. Argentina"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF9FE] border border-gray-200 text-xs text-[#141326] focus:bg-white focus:outline-none focus:border-[#5E5CE6] transition"
+            />
+            <datalist id="geocuadra-countries">
+              @for (item of countrySuggestions(); track item) {
+                <option [value]="item"></option>
+              }
+            </datalist>
+          </div>
+
+          <div>
+            <label for="pProvince" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
+              Provincia
+            </label>
+            <input
+              id="pProvince"
+              type="text"
+              list="geocuadra-provinces"
+              autocomplete="address-level1"
+              formControlName="province"
+              (input)="onProvinceInput()"
+              placeholder="Ej. Santiago del Estero"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF9FE] border border-gray-200 text-xs text-[#141326] focus:bg-white focus:outline-none focus:border-[#5E5CE6] transition"
+            />
+            <datalist id="geocuadra-provinces">
+              @for (item of provinceSuggestions(); track item) {
+                <option [value]="item"></option>
+              }
+            </datalist>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="pCity" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
+              Ciudad / Localidad
+            </label>
+            <input
+              id="pCity"
+              type="text"
+              list="geocuadra-cities"
+              autocomplete="address-level2"
+              formControlName="city"
+              (input)="onCityInput()"
+              placeholder="Ej. La Banda"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF9FE] border border-gray-200 text-xs text-[#141326] focus:bg-white focus:outline-none focus:border-[#5E5CE6] transition"
+            />
+            <datalist id="geocuadra-cities">
+              @for (item of citySuggestions(); track item) {
+                <option [value]="item"></option>
+              }
+            </datalist>
+          </div>
+
+          <div>
+            <label for="pAddress" class="block text-[10.5px] font-semibold text-gray-500 mb-0.5">
+              Dirección / Barrio
+            </label>
+            <input
+              id="pAddress"
+              type="text"
+              autocomplete="street-address"
+              formControlName="address"
+              placeholder="Calle, altura o barrio"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-[#FAF9FE] border border-gray-200 text-xs text-[#141326] focus:bg-white focus:outline-none focus:border-[#5E5CE6] transition"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Observaciones amplias -->
+      <div>
+        <div class="flex items-center justify-between mb-0.5">
+          <label for="pNotes" class="block text-[10.5px] font-semibold text-gray-500">
             Observaciones
           </label>
-          <input
-            id="pNotes"
-            type="text"
-            formControlName="notes"
-            placeholder="Servicios, frente, etc."
-            class="w-full px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs text-[#141326]"
-          />
+          @if (notesLength() > 0) {
+            <span class="text-[9.5px] font-semibold text-gray-400 tabular-nums">
+              {{ notesLength() }} car.
+            </span>
+          }
         </div>
+        <textarea
+          id="pNotes"
+          rows="4"
+          formControlName="notes"
+          (input)="onNotesInput()"
+          placeholder="Servicios disponibles (agua, luz, gas), frente, accesos, mejoras, estado del terreno, referencias de campo..."
+          class="notes-textarea w-full px-2.5 py-2 rounded-xl bg-white border border-gray-200 text-xs text-[#141326] leading-relaxed focus:outline-none focus:border-[#5E5CE6] transition"
+        ></textarea>
       </div>
 
       <div class="grid grid-cols-3 gap-2 pt-1">
@@ -211,7 +341,7 @@
           </button>
 
           @if (showGeoDetails()) {
-            <div class="space-y-2 pt-1.5 border-t border-gray-100">
+            <div class="space-y-2 pt-1.5 border-t border-gray-100 ui-fade-slide-up">
               <div class="flex items-center justify-between gap-2">
                 <div class="text-[10px] font-semibold text-gray-500 tabular-nums">
                   Centroide: {{ geo.centroid[0] | formatCoord: 6 : false }}, {{ geo.centroid[1] | formatCoord: 6 : false }}
@@ -256,7 +386,7 @@
                 </button>
 
                 @if (showVerticesTable()) {
-                  <div class="mt-1.5 space-y-1 max-h-36 overflow-y-auto custom-scroll pr-0.5">
+                  <div class="mt-1.5 space-y-1 max-h-36 overflow-y-auto custom-scroll pr-0.5 ui-fade-slide-up">
                     @for (v of geo.vertices; track v.index) {
                       <div
                         class="flex items-center gap-1 rounded-lg transition"

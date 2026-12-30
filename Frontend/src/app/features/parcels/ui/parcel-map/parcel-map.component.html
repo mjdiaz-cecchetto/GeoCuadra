@@ -8,13 +8,26 @@
 
 @if (isDrawing() && showCenterReticle()) {
   <div
-    class="center-reticle"
-    [class.center-reticle--dark]="isDarkBaseLayer()"
+    class="rc"
+    [class.rc--dark]="isDarkBaseLayer()"
+    [class.rc--snap]="reticleSnapping()"
+    [class.rc--err]="reticleCrossing() && !reticleSnapping()"
     aria-hidden="true"
   >
-    <span class="center-reticle__ring"></span>
-    <span class="center-reticle__cross-h"></span>
-    <span class="center-reticle__cross-v"></span>
-    <span class="center-reticle__dot"></span>
+    <span class="rc-b">
+      @if (reticleSnapping()) {
+        Cerrar P1
+      } @else if (reticleCrossing()) {
+        Cruce
+      } @else {
+        P{{ nextDraftVertexNumber() }}
+      }
+    </span>
+    <span class="rc-r"></span>
+    <span class="rc-t rc-n"></span>
+    <span class="rc-t rc-s"></span>
+    <span class="rc-t rc-e"></span>
+    <span class="rc-t rc-w"></span>
+    <span class="rc-d"></span>
   </div>
 }

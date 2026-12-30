@@ -11,6 +11,10 @@ describe('ParcelIoService', () => {
     owner: 'Matías Díaz',
     use: 'Agrícola',
     color: '#FF3B5C',
+    country: 'Argentina',
+    province: 'Santiago del Estero',
+    city: 'La Banda',
+    address: 'Ruta 51 Km 4',
     notes: 'Riego & acceso',
     gridCols: 3,
     gridRows: 2,
@@ -62,6 +66,10 @@ describe('ParcelIoService', () => {
     expect(result.parcels[0].coords.length).toBe(4);
     expect(result.parcels[0].name).toBe('Lote Norte <A>');
     expect(result.parcels[0].use).toBe('Agrícola');
+    expect(result.parcels[0].country).toBe('Argentina');
+    expect(result.parcels[0].province).toBe('Santiago del Estero');
+    expect(result.parcels[0].city).toBe('La Banda');
+    expect(result.parcels[0].address).toBe('Ruta 51 Km 4');
     expect(result.parcels[0].gridCols).toBe(3);
     expect(result.parcels[0].gridRows).toBe(2);
   });

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { GeolocationStatus, GpsPosition } from '@core/services/geolocation.service';
-import { SharedUiModule } from '@shared/index';
+import { BottomSheetSnap, SharedUiModule } from '@shared/index';
 import { LiveDraftTelemetry } from '../../models/parcel.model';
 
 @Component({
@@ -19,11 +19,16 @@ export class MapTelemetryHudComponent {
   readonly gpsPosition = input<GpsPosition | null>(null);
   readonly gpsStatus = input<GeolocationStatus>('idle');
   readonly rightDrawerOpen = input<boolean>(false);
+  readonly sheetSnap = input<BottomSheetSnap>('collapsed');
   readonly searchHiddenOnMobile = input<boolean>(false);
 
   readonly stopGps = output<void>();
 
   readonly mobileExpanded = signal<boolean>(false);
+
+  readonly hideIdleOnMobile = computed(
+    () => !this.isDrawing() && !this.searchHiddenOnMobile() && this.sheetSnap() !== 'collapsed'
+  );
 
   readonly isGpsTracking = computed(
     () => this.gpsStatus() === 'locating' || this.gpsStatus() === 'active'

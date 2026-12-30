@@ -1,128 +1,149 @@
-@if (open()) {
-  <!-- Backdrop visible solo en pantallas móviles -->
-  <div
-    class="drawer-backdrop fixed inset-0 z-[1200]"
-    role="presentation"
-    (click)="closeDrawer.emit()"
-  ></div>
+<!-- Backdrop visible solo en pantallas móviles -->
+<div
+  class="drawer-backdrop fixed inset-0 z-[1200]"
+  [class.drawer-backdrop--open]="open()"
+  role="presentation"
+  (click)="closeDrawer.emit()"
+></div>
 
-  <aside
-    class="parcels-drawer bg-white panel-shadow flex flex-col overflow-hidden"
-    role="complementary"
-    aria-label="Paleta de parcelas guardadas"
-  >
-    <!-- Header -->
-    <div class="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 shrink-0">
-      <div class="min-w-0">
-        <div class="flex items-center gap-2">
-          <h2 class="text-sm font-extrabold text-[#141326] tracking-tight truncate">
-            Parcelas guardadas
-          </h2>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6] shrink-0">
-            {{ items().length }}
-          </span>
-        </div>
-        <p class="text-[11px] text-gray-400 truncate tabular-nums">
-          Superficie activa: {{ totalActiveAreaM2() | formatArea }}
-        </p>
+<aside
+  class="parcels-drawer bg-white panel-shadow flex flex-col overflow-hidden"
+  [class.parcels-drawer--open]="open()"
+  [attr.aria-hidden]="!open()"
+  role="complementary"
+  aria-label="Paleta de parcelas guardadas"
+>
+  <!-- Header -->
+  <div class="px-4 pt-3.5 pb-2.5 border-b border-gray-100 flex items-center justify-between gap-2 shrink-0">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <h2 class="text-[13px] md:text-sm font-extrabold text-[#141326] tracking-tight truncate">
+          Parcelas guardadas
+        </h2>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F4FB] text-[#5E5CE6] shrink-0">
+          {{ items().length }}
+        </span>
       </div>
+      <p class="text-[11px] text-gray-400 truncate tabular-nums">
+        Superficie activa: {{ totalActiveAreaM2() | formatArea }}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      @if (selectedParcelId()) {
+        <button
+          type="button"
+          (click)="returnToOverview.emit()"
+          title="Volver a vista general"
+          class="drawer-btn tap-scale px-2 py-1 rounded-full bg-[#F5F4FB] hover:bg-[#ECEAFE] text-[#5E5CE6] text-[10px] font-bold transition"
+        >
+          ← General
+        </button>
+      }
 
       <button
         type="button"
         (click)="closeDrawer.emit()"
         aria-label="Cerrar paleta de parcelas"
-        class="drawer-btn w-8 h-8 rounded-full bg-[#F8F7FC] hover:bg-[#ECEAFE] text-[#141326] flex items-center justify-center shrink-0 transition"
+        class="drawer-btn tap-scale w-8 h-8 rounded-full bg-[#F8F7FC] hover:bg-[#ECEAFE] text-[#141326] flex items-center justify-center shrink-0 transition"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
           <path d="M18 6 6 18M6 6l12 12"></path>
         </svg>
       </button>
     </div>
+  </div>
 
-    <!-- Tabs: Activas / Historial -->
-    <div class="px-4 pt-3 pb-2 shrink-0">
-      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F4F3FA]">
-        <button
-          type="button"
-          (click)="setTab('active')"
-          class="drawer-btn py-1.5 px-2.5 rounded-lg text-xs font-bold transition"
-          [class.tab-btn--active]="activeTab() === 'active'"
-          [class.tab-btn--idle]="activeTab() !== 'active'"
-        >
-          Activas ({{ items().length }})
-        </button>
+  <!-- Tabs: Activas / Historial con indicador deslizante -->
+  <div class="px-4 pt-2.5 pb-2 shrink-0">
+    <div class="drawer-tabs-track relative grid grid-cols-2 p-1 rounded-xl bg-[#F4F3FA]">
+      <span
+        class="drawer-tab-indicator"
+        [style.transform]="activeTab() === 'history' ? 'translateX(100%)' : 'translateX(0%)'"
+        aria-hidden="true"
+      ></span>
 
-        <button
-          type="button"
-          (click)="setTab('history')"
-          class="drawer-btn py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
-          [class.tab-btn--active]="activeTab() === 'history'"
-          [class.tab-btn--idle]="activeTab() !== 'history'"
+      <button
+        type="button"
+        (click)="setTab('active')"
+        class="drawer-btn relative z-10 py-1.5 px-2.5 rounded-lg text-[11px] font-bold transition-colors"
+        [class.tab-btn--active]="activeTab() === 'active'"
+        [class.tab-btn--idle]="activeTab() !== 'active'"
+      >
+        Activas ({{ items().length }})
+      </button>
+
+      <button
+        type="button"
+        (click)="setTab('history')"
+        class="drawer-btn relative z-10 py-1.5 px-2.5 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
+        [class.tab-btn--active]="activeTab() === 'history'"
+        [class.tab-btn--idle]="activeTab() !== 'history'"
+      >
+        <span>Historial</span>
+        <span
+          class="text-[10px] px-1.5 rounded-full"
+          [class.history-count--active]="activeTab() === 'history'"
+          [class.history-count--alert]="activeTab() !== 'history' && history().length > 0"
         >
-          <span>Historial</span>
-          <span
-            class="text-[10px] px-1.5 rounded-full"
-            [class.history-count--active]="activeTab() === 'history'"
-            [class.history-count--alert]="activeTab() !== 'history' && history().length > 0"
+          {{ history().length }}
+        </span>
+      </button>
+    </div>
+  </div>
+
+  @if (activeTab() === 'active') {
+    <!-- Buscador y filtro por uso -->
+    <div class="px-4 pb-2 space-y-2 shrink-0 border-b border-gray-100">
+      <div class="relative">
+        <input
+          type="text"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar parcela, titular o nota..."
+          class="drawer-search-input w-full pl-8 pr-7 py-1.5 rounded-xl bg-[#F8F7FC] border border-gray-200/80 text-xs text-[#141326] focus:outline-none focus:border-[#5E5CE6] transition"
+        />
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.3"
+          class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+        >
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        @if (searchQuery()) {
+          <button
+            type="button"
+            (click)="clearSearch()"
+            aria-label="Limpiar búsqueda"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-xs font-bold"
           >
-            {{ history().length }}
-          </span>
-        </button>
+            ×
+          </button>
+        }
+      </div>
+
+      <div class="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+        @for (opt of useFilterOptions; track opt) {
+          <button
+            type="button"
+            (click)="setUseFilter(opt)"
+            class="drawer-btn tap-scale px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition shrink-0"
+            [class.filter-chip--active]="selectedUseFilter() === opt"
+            [class.filter-chip--idle]="selectedUseFilter() !== opt"
+          >
+            {{ opt }}
+          </button>
+        }
       </div>
     </div>
 
-    @if (activeTab() === 'active') {
-      <!-- Buscador y filtro por uso -->
-      <div class="px-4 pb-2.5 space-y-2 shrink-0 border-b border-gray-100">
-        <div class="relative">
-          <input
-            type="text"
-            [value]="searchQuery()"
-            (input)="onSearchInput($event)"
-            placeholder="Buscar parcela, titular o nota..."
-            class="w-full pl-8 pr-7 py-1.5 rounded-xl bg-[#F8F7FC] border border-gray-200/80 text-xs text-[#141326] focus:outline-none focus:border-[#5E5CE6]"
-          />
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.3"
-            class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-          >
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.3-4.3"></path>
-          </svg>
-          @if (searchQuery()) {
-            <button
-              type="button"
-              (click)="clearSearch()"
-              aria-label="Limpiar búsqueda"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-xs font-bold"
-            >
-              ×
-            </button>
-          }
-        </div>
-
-        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 custom-scroll">
-          @for (opt of useFilterOptions; track opt) {
-            <button
-              type="button"
-              (click)="setUseFilter(opt)"
-              class="drawer-btn px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition shrink-0"
-              [class.filter-chip--active]="selectedUseFilter() === opt"
-              [class.filter-chip--idle]="selectedUseFilter() !== opt"
-            >
-              {{ opt }}
-            </button>
-          }
-        </div>
-      </div>
-
-      <!-- Lista de parcelas activas -->
-      <div class="drawer-body flex-1 overflow-y-auto custom-scroll px-4 py-3 space-y-2.5">
+    <!-- Lista de parcelas activas -->
+    <div class="drawer-body flex-1 overflow-y-auto custom-scroll px-3.5 py-2.5 space-y-2 ui-fade-slide-up">
         @if (items().length === 0) {
           <div class="text-xs text-gray-400 bg-[#F8F7FC] rounded-2xl p-4 text-center">
             Aún no hay parcelas guardadas. Dibujá una en el mapa o importá un archivo GIS.
@@ -159,6 +180,12 @@
                 {{ item.metrics.areaM2 | formatArea }} · {{ item.metrics.perimeterM | formatDistance }}
                 @if (item.parcel.owner) { · {{ item.parcel.owner }} }
               </div>
+
+              @if (formatLocation(item.parcel); as locationText) {
+                <div class="text-[10px] font-semibold text-[#5E5CE6]/90 mt-0.5 truncate">
+                  {{ locationText }}
+                </div>
+              }
 
               <div class="text-[10px] text-gray-400 mt-0.5 tabular-nums truncate">
                 Lat {{ item.centroid[0] | formatCoord: 5 : false }} · Lng {{ item.centroid[1] | formatCoord: 5 : false }}
@@ -204,7 +231,7 @@
       </div>
     } @else {
       <!-- Pestaña Historial de parcelas originales -->
-      <div class="drawer-body flex-1 overflow-y-auto custom-scroll px-4 py-3 space-y-3">
+      <div class="drawer-body flex-1 overflow-y-auto custom-scroll px-3.5 py-2.5 space-y-2.5 ui-fade-slide-up">
         @if (history().length === 0) {
           <div class="text-xs text-gray-400 bg-[#F8F7FC] rounded-2xl p-4 text-center leading-relaxed">
             Todavía no dividiste ninguna parcela. Cuando subdividas una parcela libremente, la parcela inicial quedará registrada aquí para consulta o restauración.
@@ -289,4 +316,3 @@
       </div>
     }
   </aside>
-}

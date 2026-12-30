@@ -1,5 +1,5 @@
 <div
-  class="sheet-handle flex flex-col items-center justify-center pt-2 pb-1.5 cursor-grab active:cursor-grabbing select-none"
+  class="sheet-handle flex flex-col items-center justify-center pt-1.5 pb-1 cursor-grab active:cursor-grabbing select-none"
   role="button"
   tabindex="0"
   [attr.aria-label]="'Cambiar altura de ' + label()"
@@ -11,5 +11,5 @@
   (touchend)="onTouchEnd()"
   (touchcancel)="onTouchEnd()"
 >
-  <span class="w-10 h-1.5 rounded-full bg-gray-300"></span>
+  <span class="w-9 h-1 rounded-full bg-gray-300/90 transition-colors"></span>
 </div>

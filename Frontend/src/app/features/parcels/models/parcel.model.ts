@@ -143,6 +143,10 @@ export interface Parcel {
   owner: string;
   use: ParcelUse;
   color: string;
+  country?: string;
+  province?: string;
+  city?: string;
+  address?: string;
   notes: string;
   gridCols: number;
   gridRows: number;
@@ -231,6 +235,10 @@ export interface ParcelUpdatePayload {
   owner: string;
   use: ParcelUse;
   color: string;
+  country: string;
+  province: string;
+  city: string;
+  address: string;
   notes: string;
 }
 

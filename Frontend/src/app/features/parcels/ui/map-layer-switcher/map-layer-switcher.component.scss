@@ -13,22 +13,22 @@
   }
 
   @media (max-width: 899px) {
-    left: 14px;
+    left: 12px;
 
     &--sheet-collapsed {
-      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     }
 
     &--sheet-collapsed.layer-switcher--drawing {
-      bottom: calc(164px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(114px + env(safe-area-inset-bottom, 0px));
     }
 
     &--sheet-half {
-      bottom: calc(51dvh + 12px);
+      bottom: calc(clamp(285px, 42dvh, 46dvh) + 10px);
     }
 
     &--sheet-expanded {
-      bottom: calc(51dvh + 12px);
+      bottom: calc(clamp(285px, 42dvh, 46dvh) + 10px);
       opacity: 0;
       pointer-events: none;
       transform: translateY(10px);
@@ -74,11 +74,28 @@
   background-color: #141326;
   color: #ffffff;
   border-color: #141326;
+  transform: scale(1.04);
 }
 
 .mobile-popover {
   position: absolute;
   left: 0;
   bottom: 100%;
-  min-width: 136px;
+  min-width: 132px;
+  transform-origin: bottom left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.88);
+  transition:
+    opacity 0.18s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.18s;
+
+  &--open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
 }

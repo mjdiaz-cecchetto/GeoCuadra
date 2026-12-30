@@ -14,9 +14,10 @@
   }
 
   @media (max-width: 899px) {
-    left: 12px;
-    right: 12px;
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 1010;
   }
 }
 

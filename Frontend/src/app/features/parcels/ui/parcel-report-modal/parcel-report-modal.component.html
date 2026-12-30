@@ -194,9 +194,21 @@
                 <span class="font-bold text-gray-500">Titular / Responsable:</span>
                 <span class="font-semibold ml-1">{{ p.owner || 'No especificado' }}</span>
               </div>
+              @if (locationDisplay()) {
+                <div>
+                  <span class="font-bold text-gray-500">Ubicación:</span>
+                  <span class="font-semibold ml-1">{{ locationDisplay() }}</span>
+                </div>
+              }
+              @if (p.address) {
+                <div>
+                  <span class="font-bold text-gray-500">Dirección / Barrio:</span>
+                  <span class="ml-1">{{ p.address }}</span>
+                </div>
+              }
               <div>
                 <span class="font-bold text-gray-500">Observaciones:</span>
-                <span class="ml-1">{{ p.notes || 'Sin observaciones' }}</span>
+                <p class="mt-0.5 text-gray-700 whitespace-pre-line leading-relaxed">{{ p.notes || 'Sin observaciones' }}</p>
               </div>
               @if (geoSummary(); as geo) {
                 <div class="pt-1.5 border-t border-gray-100 tabular-nums">

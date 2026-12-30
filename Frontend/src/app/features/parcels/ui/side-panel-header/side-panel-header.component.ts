@@ -24,8 +24,10 @@ export class SidePanelHeaderComponent {
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
   readonly title = input<string>('GeoCuadra');
-  readonly subtitle = input<string>('Parcelas & Cuadrantes · Santiago del Estero');
+  readonly subtitle = input<string>('Parcelas & Cuadrantes · Vista general');
   readonly activeParcelName = input<string | null>(null);
+  readonly activeParcelColor = input<string | null>(null);
+  readonly hasSelection = input<boolean>(false);
   readonly parcelCount = input<number>(0);
   readonly historyCount = input<number>(0);
   readonly parcelsPaletteOpen = input<boolean>(false);
@@ -43,6 +45,7 @@ export class SidePanelHeaderComponent {
   readonly undoRequested = output<void>();
   readonly redoRequested = output<void>();
   readonly toggleSheetRequested = output<void>();
+  readonly returnToOverviewRequested = output<void>();
 
   readonly dataMenuOpen = signal<boolean>(false);
 

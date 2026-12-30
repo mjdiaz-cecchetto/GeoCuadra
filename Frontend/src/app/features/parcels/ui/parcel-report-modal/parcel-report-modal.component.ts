@@ -84,6 +84,14 @@ export class ParcelReportModalComponent {
     return `${(m.areaM2 / 10000).toFixed(4)} ha`;
   });
 
+  readonly locationDisplay = computed(() => {
+    const p = this.parcel();
+    if (!p) {
+      return '';
+    }
+    return [p.city, p.province, p.country].filter((v) => !!v?.trim()).join(', ');
+  });
+
   readonly areaSquareMetersText = computed(() => {
     const m = this.metrics();
     if (!m) {

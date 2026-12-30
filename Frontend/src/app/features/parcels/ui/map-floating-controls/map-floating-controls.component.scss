@@ -24,20 +24,22 @@
   }
 
   @media (max-width: 899px) {
+    right: 12px;
+
     &--sheet-collapsed {
-      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+
+      &.floating-controls--drawing {
+        bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+      }
     }
 
-    &--sheet-collapsed.floating-controls--drawing {
-      bottom: calc(164px + env(safe-area-inset-bottom, 0px));
-    }
-
-    &--sheet-half {
-      bottom: calc(51dvh + 12px);
+    &--sheet-half,
+    &--sheet-expanded {
+      bottom: calc(clamp(285px, 42dvh, 46dvh) + 10px);
     }
 
     &--sheet-expanded {
-      bottom: calc(51dvh + 12px);
       opacity: 0;
       pointer-events: none;
       transform: translateY(10px);
@@ -45,41 +47,11 @@
   }
 }
 
-.palette-btn {
-  &--closed {
-    background-color: rgba(255, 255, 255, 0.95);
-    border-color: rgba(255, 255, 255, 0.8);
-    color: #141326;
+.palette-btn--closed { background: rgba(255, 255, 255, 0.95); border-color: rgba(255, 255, 255, 0.8); color: #141326; &:hover { background: #f5f4fb; } }
+.palette-btn--open { background: #141326; border-color: #141326; color: #fff; }
 
-    &:hover {
-      background-color: #f5f4fb;
-    }
-  }
-
-  &--open {
-    background-color: #141326;
-    border-color: #141326;
-    color: #ffffff;
-  }
-}
-
-.measure-btn {
-  &--idle {
-    background-color: rgba(255, 255, 255, 0.95);
-    border-color: rgba(255, 255, 255, 0.8);
-    color: #0284c7;
-
-    &:hover {
-      background-color: #f0f9ff;
-    }
-  }
-
-  &--active {
-    background-color: #0284c7;
-    border-color: #0284c7;
-    color: #ffffff;
-  }
-}
+.measure-btn--idle { background: rgba(255, 255, 255, 0.95); border-color: rgba(255, 255, 255, 0.8); color: #0284c7; &:hover { background: #f0f9ff; } }
+.measure-btn--active { background: #0284c7; border-color: #0284c7; color: #fff; }
 
 .palette-count-badge {
   position: absolute;
@@ -89,43 +61,22 @@
   height: 18px;
   padding: 0 4px;
   border-radius: 999px;
-  background-color: #5e5ce6;
-  color: #ffffff;
+  background: #5e5ce6;
+  color: #fff;
   font-size: 10px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #ffffff;
+  border: 2px solid #fff;
 }
 
 .gps-btn {
   color: #141326;
-
-  &:hover {
-    background-color: #f5f4fb;
-  }
-
-  &--locating {
-    color: #2563eb;
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25);
-  }
-
-  &--active {
-    background-color: #2563eb;
-    border-color: #2563eb;
-    color: #ffffff;
-
-    &:hover {
-      background-color: #1d4ed8;
-    }
-  }
-
-  &--error {
-    color: #e11d48;
-    background-color: #fff1f2;
-    border-color: #fecdd3;
-  }
+  &:hover { background: #f5f4fb; }
+  &--locating { color: #2563eb; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25); }
+  &--active { background: #2563eb; border-color: #2563eb; color: #fff; &:hover { background: #1d4ed8; } }
+  &--error { color: #e11d48; background: #fff1f2; border-color: #fecdd3; }
 }
 
 .desktop-only-ctrl {

@@ -188,9 +188,16 @@ describe('ParcelStateService', () => {
       owner: 'Nuevo Titular',
       use: 'Comercial',
       color: '#5E5CE6',
+      country: 'Argentina',
+      province: 'Santiago del Estero',
+      city: 'La Banda',
+      address: 'Av. Belgrano 250',
       notes: 'Actualizada',
     });
     expect(service.selectedParcel()?.name).toBe('Parcela Renombrada');
+    expect(service.selectedParcel()?.country).toBe('Argentina');
+    expect(service.selectedParcel()?.province).toBe('Santiago del Estero');
+    expect(service.selectedParcel()?.city).toBe('La Banda');
     expect(service.canUndo()).toBeTrue();
 
     service.deleteSelectedParcel();
@@ -270,5 +277,36 @@ describe('ParcelStateService', () => {
     service.undo();
     expect(service.selectedPhotos().length).toBe(1);
     expect(service.selectedPhotos()[0].caption).toBe('Esquina norte verificada');
+  });
+
+  it('should start in overview mode with no parcel selected even when parcels exist in storage', () => {
+    localStorage.setItem(MAP_CONFIG.storageKey, JSON.stringify([sampleA]));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const freshService = TestBed.inject(ParcelStateService);
+
+    expect(freshService.parcels().length).toBe(1);
+    expect(freshService.selectedParcelId()).toBeNull();
+    expect(freshService.hasSelectedParcel()).toBeFalse();
+  });
+
+  it('should return to overview clearing selection, sub-quadrant and active modes while centering map', () => {
+    const commands: string[] = [];
+    const sub = service.mapCommand$.subscribe((cmd) => commands.push(cmd.type));
+
+    service.applyImportedParcels([sampleA], 'replace', 'json');
+    service.selectSubQuadrant('p_1', 'A1');
+    service.startGeometryEdit();
+    expect(service.hasSelectedParcel()).toBeTrue();
+    expect(service.isEditingGeometry()).toBeTrue();
+
+    service.returnToOverview(true);
+
+    expect(service.selectedParcelId()).toBeNull();
+    expect(service.hasSelectedParcel()).toBeFalse();
+    expect(service.selectedSubQuadrantCode()).toBeNull();
+    expect(service.isEditingGeometry()).toBeFalse();
+    expect(commands).toContain('centerAll');
+    sub.unsubscribe();
   });
 });

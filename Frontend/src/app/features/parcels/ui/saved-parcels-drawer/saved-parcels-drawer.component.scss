@@ -5,6 +5,16 @@
 .drawer-backdrop {
   background: rgba(20, 19, 38, 0.42);
   backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0.25s;
+
+  &--open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
 
   @media (min-width: 900px) {
     display: none;
@@ -14,106 +24,57 @@
 .parcels-drawer {
   position: fixed;
   z-index: 1220;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(calc(100% + 24px));
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, visibility 0.25s;
+  will-change: transform;
+
+  &--open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(0);
+  }
 
   @media (min-width: 900px) {
-    top: 18px;
-    right: 18px;
-    bottom: 18px;
+    inset: 18px 18px 18px auto;
     width: 332px;
     border-radius: 26px;
     z-index: 1050;
   }
 
   @media (max-width: 899px) {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(90vw, 350px);
-    border-radius: 24px 0 0 24px;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    inset: 0 0 0 auto;
+    width: min(88vw, 336px);
+    border-radius: 22px 0 0 22px;
+    padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
   }
 }
 
-.drawer-body {
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+.drawer-tabs-track { overflow: hidden; }
+
+.drawer-tab-indicator {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / 2);
+  border-radius: 0.5rem;
+  background: #141326;
+  box-shadow: 0 2px 8px rgba(20, 19, 38, 0.16);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.drawer-btn {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
+.drawer-body { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.drawer-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
-.tab-btn {
-  &--active {
-    background-color: #141326;
-    color: #ffffff;
-  }
-
-  &--idle {
-    color: #6b7280;
-
-    &:hover {
-      color: #141326;
-    }
-  }
-}
-
-.filter-chip {
-  &--active {
-    background-color: #5e5ce6;
-    color: #ffffff;
-  }
-
-  &--idle {
-    background-color: #f4f3fa;
-    color: #4b5563;
-
-    &:hover {
-      background-color: #eceafe;
-      color: #141326;
-    }
-  }
-}
-
-.parcel-card {
-  &--active {
-    background-color: #f5f4fb;
-    border-color: #5e5ce6;
-  }
-
-  &--idle {
-    background-color: #ffffff;
-    border-color: #f3f4f6;
-
-    &:hover {
-      border-color: #e5e7eb;
-      background-color: #fcfbfe;
-    }
-  }
-}
-
-.history-count {
-  &--active {
-    background-color: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-  }
-
-  &--alert {
-    background-color: #fef3c7;
-    color: #b45309;
-  }
-}
-
-.history-card {
-  &--highlighted {
-    background-color: rgba(255, 251, 235, 0.85);
-    border-color: #f59e0b;
-  }
-
-  &--idle {
-    background-color: #f8f7fc;
-    border-color: rgba(229, 231, 235, 0.85);
-  }
-}
+.tab-btn--active { color: #fff; }
+.tab-btn--idle { color: #6b7280; &:hover { color: #141326; } }
+.filter-chip--active { background: #5e5ce6; color: #fff; }
+.filter-chip--idle { background: #f4f3fa; color: #4b5563; &:hover { background: #eceafe; color: #141326; } }
+.parcel-card--active { background: #f5f4fb; border-color: #5e5ce6; }
+.parcel-card--idle { background: #fff; border-color: #f3f4f6; &:hover { border-color: #e5e7eb; background: #fcfbfe; } }
+.history-count--active { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.history-count--alert { background: #fef3c7; color: #b45309; }
+.history-card--highlighted { background: rgba(255, 251, 235, 0.85); border-color: #f59e0b; }
+.history-card--idle { background: #f8f7fc; border-color: rgba(229, 231, 235, 0.85); }

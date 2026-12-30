@@ -81,11 +81,14 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
   readonly gpsPosition = input<GpsPosition | null>(null);
   readonly sheetSnap = input<BottomSheetSnap>('half');
   readonly showCenterReticle = input<boolean>(false);
+  readonly reticleSnapping = input<boolean>(false);
+  readonly reticleCrossing = input<boolean>(false);
   readonly commands$ = input<Observable<MapCommand> | null>(null);
 
   readonly isDarkBaseLayer = computed(
     () => this.baseLayer() === 'satellite' || this.baseLayer() === 'hybrid'
   );
+  readonly nextDraftVertexNumber = computed(() => this.draftCoords().length + 1);
 
   readonly mapClick = output<LngLat>();
   readonly closeOnStart = output<void>();
@@ -272,6 +275,9 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
 
     this.resizeTimer = setTimeout(() => {
       this.map?.invalidateSize();
+      if (this.parcels().length > 0 && !this.selectedParcelId()) {
+        this.centerOnAllParcels();
+      }
     }, 120);
   }
 
@@ -397,6 +403,12 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
         return;
       }
 
+      // En modo Mira móvil evitamos vértices accidentales al tocar el mapa;
+      // el usuario mueve/hace zoom libremente y fija el punto desde el dock.
+      if (this.showCenterReticle()) {
+        return;
+      }
+
       const isFirst = coords.length === 0;
       this.baseOverlays?.spawnRipple(
         [event.latlng.lat, event.latlng.lng],
@@ -433,6 +445,10 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     if (drawing && reticle && coords.length >= 1) {
       this.updateRubberBand(center, snapping);
       this.setStartPinSnapClass(snapping);
+    }
+
+    if (snapping && !this.lastSnappingState) {
+      this.triggerHaptic(10);
     }
 
     this.emitCursorUpdate([center.lng, center.lat], snapping, snapping !== this.lastSnappingState);
@@ -513,6 +529,7 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
 
   private triggerCloseOnStart(startCoord: LngLat): void {
     this.clearRubberBand();
+    this.triggerHaptic(16);
     this.baseOverlays?.spawnRipple([startCoord[1], startCoord[0]], 'emerald');
     this.ngZone.run(() => {
       this.closeOnStart.emit();
@@ -532,11 +549,22 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     }
 
     const isFirst = coords.length === 0;
+    this.triggerHaptic(12);
     this.baseOverlays?.spawnRipple([center.lat, center.lng], isFirst ? 'indigo' : 'coral');
     this.emitCursorUpdate([center.lng, center.lat], false, true);
     this.ngZone.run(() => {
       this.mapClick.emit([center.lng, center.lat]);
     });
+  }
+
+  private triggerHaptic(durationMs: number): void {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(durationMs);
+      }
+    } catch {
+      // Ignoramos si el navegador bloquea vibración
+    }
   }
 
   private setStartPinSnapClass(snapping: boolean): void {
@@ -880,7 +908,7 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     });
 
     const gridLayer = L.layerGroup();
-    const shouldRenderGrid = displayGrid && !isAnimatingThis;
+    const shouldRenderGrid = isSelected && displayGrid && !isAnimatingThis;
     if (shouldRenderGrid) {
       const cells = this.geometry.buildSubQuadrants(
         parcel.coords,
@@ -1397,14 +1425,14 @@ export class ParcelMapComponent implements AfterViewInit, OnDestroy {
     const snap = this.sheetSnap();
     const bottomPad =
       snap === 'collapsed'
-        ? 125
+        ? 86
         : snap === 'half'
-          ? Math.round(window.innerHeight * 0.5)
+          ? Math.round(window.innerHeight * 0.44)
           : 90;
 
     this.map.fitBounds(bounds, {
-      paddingTopLeft: [36, 90],
-      paddingBottomRight: [36, bottomPad],
+      paddingTopLeft: [28, 72],
+      paddingBottomRight: [28, bottomPad],
       maxZoom: MAP_CONFIG.fitBoundsMaxZoom,
     });
   }
